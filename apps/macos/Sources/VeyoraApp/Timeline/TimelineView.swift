@@ -99,7 +99,7 @@ struct TimelineView: View {
 
     private func sessionRow(_ session: PlaySession) -> some View {
         HStack(spacing: 12) {
-            CoverView(title: model.game(id: session.gameId)?.title ?? "?", url: model.game(id: session.gameId)?.coverURL, cornerRadius: 6)
+            CoverView(title: model.game(id: session.gameId)?.title ?? "?", url: model.game(id: session.gameId)?.portraitCoverURL, cornerRadius: 6)
                 .frame(width: 30, height: 40)
 
             VStack(alignment: .leading, spacing: 2) {

@@ -1,6 +1,6 @@
 import { common } from '@kit.AbilityKit';
 import { HdsNavDestination, HdsNavDestinationTitleMode } from '@kit.UIDesignKit';
-import { Game, PlaySession, GAME_STATUSES, statusLabel } from '../domain/Models';
+import { Game, PlaySession, GAME_STATUSES, statusLabel, heroCoverURL } from '../domain/Models';
 import { GameStore } from '../data/GameStore';
 import { SessionStore } from '../data/SessionStore';
 import { CoverImage, SectionCard, EmptyHint } from '../components/Widgets';
@@ -158,8 +158,8 @@ export struct GameDetailPage {
   @Builder
   hero(game: Game) {
     Stack({ alignContent: Alignment.BottomStart }) {
-      if (game.coverURL !== null && game.coverURL.length > 0) {
-        Image(game.coverURL)
+      if (heroCoverURL(game) !== null) {
+        Image(heroCoverURL(game))
           .width('100%')
           .height(236)
           .objectFit(ImageFit.Cover)

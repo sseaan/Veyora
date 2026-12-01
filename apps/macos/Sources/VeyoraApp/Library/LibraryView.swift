@@ -213,9 +213,9 @@ struct GameCoverCard: View {
 
     var body: some View {
         Color.clear
-            .aspectRatio(0.72, contentMode: .fit)
+            .aspectRatio(2.0 / 3.0, contentMode: .fit)
             .overlay {
-                CoverArt(title: game.title, url: game.coverURL)
+                CoverArt(title: game.title, url: game.portraitCoverURL)
             }
             .overlay {
                 LinearGradient(

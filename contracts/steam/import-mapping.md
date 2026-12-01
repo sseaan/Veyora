@@ -38,7 +38,7 @@ GET https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/
 | --- | --- | --- |
 | `appid` | `sourceGameId` | 字符串化；去重键 `steam:<appid>` |
 | `name` | `title` | 缺失时用 `App <appid>`，并标记为低置信度 |
-| `img_icon_url` | `coverURL` | `https://media.steampowered.com/steamcommunity/public/images/apps/<appid>/<hash>.jpg` |
+| `appid`（派生） | `coverURL` | 竖版封面：`https://cdn.cloudflare.steamstatic.com/steam/apps/<appid>/library_600x900.jpg`；宽幅 hero 由客户端按同一 appid 派生 |
 | — | `source` | 固定 `steam` |
 | — | `platformNames` | 固定 `["Steam"]` |
 | `playtime_forever` | `importedPlaytimeSeconds` | 分钟 × 60 |

@@ -226,3 +226,59 @@ export function dedupePlatforms(values: string[]): string[] {
   }
   return result;
 }
+
+const STEAM_CDN: string = 'https://cdn.cloudflare.steamstatic.com/steam/apps';
+
+function idAfter(url: string, marker: string): string | null {
+  const index: number = url.indexOf(marker);
+  if (index < 0) {
+    return null;
+  }
+  let cursor: number = index + marker.length;
+  let id: string = '';
+  while (cursor < url.length) {
+    const ch: string = url.charAt(cursor);
+    if (ch < '0' || ch > '9') {
+      break;
+    }
+    id += ch;
+    cursor += 1;
+  }
+  return id.length === 0 ? null : id;
+}
+
+/** Extracts a Steam app id from a store or artwork URL. */
+export function steamAppID(url: string | null): string | null {
+  if (url === null || url.length === 0) {
+    return null;
+  }
+  const fromApps: string | null = idAfter(url, '/steam/apps/');
+  if (fromApps !== null) {
+    return fromApps;
+  }
+  return idAfter(url, '/images/apps/');
+}
+
+/** Portrait poster for cards and list thumbnails. */
+export function portraitCoverURL(game: Game): string | null {
+  if (game.coverURL === null || game.coverURL.length === 0) {
+    return null;
+  }
+  const id: string | null = steamAppID(game.coverURL);
+  if (id === null) {
+    return game.coverURL;
+  }
+  return `${STEAM_CDN}/${id}/library_600x900.jpg`;
+}
+
+/** Wide hero art for the detail header and list backdrop. */
+export function heroCoverURL(game: Game): string | null {
+  if (game.coverURL === null || game.coverURL.length === 0) {
+    return null;
+  }
+  const id: string | null = steamAppID(game.coverURL);
+  if (id === null) {
+    return game.coverURL;
+  }
+  return `${STEAM_CDN}/${id}/library_hero.jpg`;
+}

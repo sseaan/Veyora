@@ -1,4 +1,4 @@
-import { Game } from '../domain/Models';
+import { Game, portraitCoverURL, heroCoverURL } from '../domain/Models';
 import { statusLabel } from '../domain/Models';
 import { formatCompactPlaytime, formatRating } from '../domain/Time';
 import { statusColor, statusBackground, coverColors, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_TERTIARY, ACCENT, CARD_BG, cardShadow } from '../common/Theme';
@@ -160,8 +160,8 @@ export struct GameHeroRow {
 
   build() {
     Stack({ alignContent: Alignment.BottomStart }) {
-      if (this.game.coverURL !== null && this.game.coverURL.length > 0) {
-        Image(this.game.coverURL)
+      if (heroCoverURL(this.game) !== null) {
+        Image(heroCoverURL(this.game))
           .width('100%')
           .height(108)
           .objectFit(ImageFit.Cover)
@@ -181,7 +181,7 @@ export struct GameHeroRow {
         })
 
       Row({ space: 10 }) {
-        CoverImage({ title: this.game.title, url: this.game.coverURL, coverWidth: 42, coverHeight: 56, radius: 8 })
+        CoverImage({ title: this.game.title, url: portraitCoverURL(this.game), coverWidth: 42, coverHeight: 56, radius: 8 })
 
         Column({ space: 4 }) {
           Text(this.game.title)
@@ -236,8 +236,8 @@ export struct GameCoverCard {
 
   build() {
     Stack({ alignContent: Alignment.BottomStart }) {
-      if (this.game.coverURL !== null && this.game.coverURL.length > 0) {
-        Image(this.game.coverURL)
+      if (portraitCoverURL(this.game) !== null) {
+        Image(portraitCoverURL(this.game))
           .width('100%')
           .height('100%')
           .objectFit(ImageFit.Cover)
@@ -275,7 +275,7 @@ export struct GameCoverCard {
       .padding(this.compact ? 8 : 10)
     }
     .width('100%')
-    .aspectRatio(0.72)
+    .aspectRatio(2.0 / 3.0)
     .borderRadius(this.compact ? 14 : 18)
     .clip(true)
     .shadow(cardShadow())

@@ -88,7 +88,7 @@ struct GameDetailView: View {
             Color.clear
                 .frame(height: 300)
                 .overlay {
-                    CoverArt(title: game.title, url: game.coverURL)
+                    CoverArt(title: game.title, url: game.heroCoverURL)
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .overlay(

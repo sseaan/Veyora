@@ -1,5 +1,5 @@
 import { common } from '@kit.AbilityKit';
-import { Game, PlaySession } from '../domain/Models';
+import { Game, PlaySession, portraitCoverURL } from '../domain/Models';
 import { GameStore } from '../data/GameStore';
 import { SessionStore } from '../data/SessionStore';
 import { CivilDate } from '../domain/CivilDate';
@@ -63,6 +63,15 @@ export struct TimelinePage {
     }
     groups.sort((left: SessionGroup, right: SessionGroup) => left.date > right.date ? -1 : 1);
     return groups;
+  }
+
+  private gameCover(gameId: string): string | null {
+    for (let i = 0; i < this.games.length; i++) {
+      if (this.games[i].id === gameId) {
+        return portraitCoverURL(this.games[i]);
+      }
+    }
+    return null;
   }
 
   private gameTitle(gameId: string): string {
