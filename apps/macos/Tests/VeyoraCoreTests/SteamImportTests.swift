@@ -172,6 +172,38 @@ final class SteamImportTests: XCTestCase {
         XCTAssertNil(SteamMapping.releaseYear(from: "14 Feb, 1899"))
     }
 
+    func testInvalidKeyDoesNotTouchTheLibrary() async throws {
+        StubURLProtocol.reset { _ in StubURLProtocol.Stub(status: 401) }
+        let service = makeService()
+        do {
+            _ = try await service.preview(steamID: "76561198000000001", apiKey: String(repeating: "a", count: 32))
+            XCTFail("expected invalidKey")
+        } catch let error as SteamError {
+            XCTAssertEqual(error, .invalidKey)
+        }
+        XCTAssertEqual(try store.games().count, 0)
+        XCTAssertEqual(try store.pendingOperationCount(), 0)
+    }
+
+    func testPrivateProfileDoesNotTouchTheLibrary() async throws {
+        let player = try Fixtures.data("steam/player-summary.json")
+        StubURLProtocol.reset { request in
+            if (request.url?.path ?? "").hasPrefix("/ISteamUser/GetPlayerSummaries/v2") {
+                return StubURLProtocol.Stub(status: 200, body: player)
+            }
+            return StubURLProtocol.Stub(status: 200, body: Data(#"{"response":{}}"#.utf8))
+        }
+        let service = makeService()
+        do {
+            _ = try await service.preview(steamID: "76561198000000001", apiKey: String(repeating: "a", count: 32))
+            XCTFail("expected privateProfile")
+        } catch let error as SteamError {
+            XCTAssertEqual(error, .privateProfile)
+        }
+        XCTAssertEqual(try store.games().count, 0)
+        XCTAssertEqual(try store.pendingOperationCount(), 0)
+    }
+
     // MARK: - Stubbed HTTP
 
     private func steamSession() -> URLSession {

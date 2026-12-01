@@ -24,6 +24,7 @@ import {
 } from '../services/steam/SteamImport';
 import { SteamStore } from '../data/SteamStore';
 import { Settings } from '../data/Settings';
+import { Database } from '../data/Database';
 import { formatTimestamp } from '../domain/Time';
 
 @Component
@@ -826,7 +827,7 @@ export struct SettingsPage {
             Row() {
               Text('平台').fontSize(11).fontColor(TEXT_TERTIARY)
               Blank()
-              Text('HarmonyOS · schema v1').fontSize(11).fontColor(TEXT_SECONDARY)
+              Text(`HarmonyOS · db schema v${Database.latestVersion()}`).fontSize(11).fontColor(TEXT_SECONDARY)
             }
             .width('100%')
           }
@@ -934,7 +935,7 @@ export struct SettingsPage {
             Row() {
               Text('版本').fontSize(11).fontColor(TEXT_TERTIARY)
               Blank()
-              Text('Veyora 0.1.0（阶段 7）').fontSize(11).fontColor(TEXT_SECONDARY)
+              Text('Veyora 0.1.0').fontSize(11).fontColor(TEXT_SECONDARY)
             }
             .width('100%')
             Row() {

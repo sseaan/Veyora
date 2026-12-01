@@ -2,12 +2,16 @@ package store_test
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
+
+	_ "modernc.org/sqlite"
 
 	"github.com/sseaan/Veyora/internal/domain"
 	"github.com/sseaan/Veyora/services/sync-server/internal/store"
@@ -116,6 +120,29 @@ func TestMigrationIsIdempotent(t *testing.T) {
 	}
 	if version != 1 {
 		t.Fatalf("schema version after reopen = %d, want 1", version)
+	}
+}
+
+func TestNewerSchemaIsRejected(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "veyora.db")
+	ctx := context.Background()
+	st, err := store.Open(ctx, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.Close()
+
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, "PRAGMA user_version = 2"); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+
+	if _, err := store.Open(ctx, path); err == nil || !strings.Contains(err.Error(), "newer") {
+		t.Fatalf("expected a newer-schema rejection, got %v", err)
 	}
 }
 

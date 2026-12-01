@@ -97,6 +97,11 @@ public actor InMemoryObjectStore: SyncObjectStore {
 
     // MARK: Test helpers
 
+    /// Fails the next `count` writes, simulating an outage at any point.
+    public func scheduleFailures(_ count: Int, _ error: TransportError) {
+        failNextWrites.append((count, error))
+    }
+
     public func allPaths() -> [String] {
         objects.keys.sorted()
     }

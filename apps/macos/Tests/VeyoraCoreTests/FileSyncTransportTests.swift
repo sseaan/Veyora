@@ -289,6 +289,30 @@ final class FileSyncTransportTests: XCTestCase {
         XCTAssertTrue(paths.contains(FileSyncPaths.chunk(deviceId: deviceA, start: 201, end: 250)))
     }
 
+    func testOfflineWriteKeepsOperationsPendingForRetry() async throws {
+        let store = InMemoryObjectStore()
+        let a = makeTransport(store: store)
+        let ops = [gameOperation(device: deviceA, sequence: 1, title: "Hades")]
+
+        await store.scheduleFailures(1, .offline)
+        do {
+            _ = try await push(a, deviceId: deviceA, operations: ops)
+            XCTFail("expected the first write to fail offline")
+        } catch let error as TransportError {
+            XCTAssertEqual(error, .offline)
+        }
+        let written = await store.allPaths()
+        XCTAssertTrue(written.isEmpty, "a failed upload must not leave a half-written index")
+
+        // The next attempt resumes from scratch and succeeds.
+        let retried = try await push(a, deviceId: deviceA, operations: ops)
+        XCTAssertEqual(retried.accepted.count, 1)
+        let peer = makeTransport(store: store)
+        let pulled = try await peer.pull(PullRequest(deviceId: deviceB, cursor: [:]))
+        XCTAssertEqual(pulled.operations.count, 1)
+        XCTAssertEqual(pulled.operations.first?.sequence, 1)
+    }
+
     func testHealthCreatesManifestOnEmptyRemote() async throws {
         let store = InMemoryObjectStore()
         let a = makeTransport(store: store)
