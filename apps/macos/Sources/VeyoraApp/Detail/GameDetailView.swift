@@ -84,44 +84,17 @@ struct GameDetailView: View {
     // MARK: - Hero
 
     private func hero(_ game: Game) -> some View {
-        let background = Color(nsColor: .windowBackgroundColor)
-        return VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 12) {
             Color.clear
                 .frame(height: 300)
                 .overlay {
                     CoverArt(title: game.title, url: game.coverURL)
                 }
-                .overlay(alignment: .bottom) {
-                    // Blur the cover's bottom edge into the page background so the
-                    // image and the content below share a soft boundary.
-                    CoverArt(title: game.title, url: game.coverURL)
-                        .frame(height: 140)
-                        .blur(radius: 26)
-                        .mask(
-                            LinearGradient(colors: [.clear, .black, .black], startPoint: .top, endPoint: .bottom)
-                        )
-                        .allowsHitTesting(false)
-                }
-                .overlay(alignment: .bottom) {
-                    LinearGradient(
-                        stops: [
-                            .init(color: .clear, location: 0),
-                            .init(color: background.opacity(0.55), location: 0.45),
-                            .init(color: background, location: 1)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                    .frame(height: 150)
-                }
                 .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .overlay(alignment: .bottomTrailing) {
-                    CoverView(title: game.title, url: game.coverURL, cornerRadius: 12)
-                        .frame(width: 108, height: 144)
-                        .padding(.trailing, 20)
-                        .padding(.bottom, 12)
-                        .shadow(color: .black.opacity(0.35), radius: 10, y: 5)
-                }
+                .overlay(
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .strokeBorder(.white.opacity(0.1), lineWidth: 1)
+                )
 
             HStack(alignment: .top, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
@@ -156,8 +129,6 @@ struct GameDetailView: View {
                 }
                 Spacer(minLength: 0)
             }
-            .padding(.top, 6)
-            .padding(.leading, 4)
         }
     }
 
