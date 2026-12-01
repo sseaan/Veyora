@@ -152,6 +152,21 @@ func validateGameFieldValue(field string, raw json.RawMessage) error {
 			return fmt.Errorf("invalid date")
 		}
 		return nil
+	case "notes":
+		if isJSONNull(raw) {
+			return nil
+		}
+		s, err := requireString(raw)
+		if err != nil {
+			return err
+		}
+		if len([]rune(*s)) > 5000 {
+			return fmt.Errorf("must be at most 5000 characters")
+		}
+		if strings.ContainsFunc(*s, isControlRune) {
+			return fmt.Errorf("must not contain control characters")
+		}
+		return nil
 	case "importedPlaytimeSeconds":
 		var v int64
 		if err := json.Unmarshal(raw, &v); err != nil {

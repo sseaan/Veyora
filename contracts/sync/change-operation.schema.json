@@ -58,7 +58,7 @@
               "enum": [
                 "source", "sourceGameId", "title", "normalizedTitle", "coverURL",
                 "platformNames", "status", "rating", "tags", "genres",
-                "releaseYear", "startedAt", "completedAt",
+                "releaseYear", "startedAt", "completedAt", "notes",
                 "importedPlaytimeSeconds", "deletedAt"
               ]
             }

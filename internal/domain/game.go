@@ -68,6 +68,9 @@ type Game struct {
 	ReleaseYear *int     `json:"releaseYear"`
 	StartedAt   *Date    `json:"startedAt"`
 	CompletedAt *Date    `json:"completedAt"`
+	// Notes is free-form user text about the game as a whole; session notes
+	// live on PlaySession. Imports never write this field.
+	Notes *string `json:"notes"`
 	// ImportedPlaytimeSeconds is playtime reported by a platform import. It is
 	// kept separate from locally recorded sessions so that date-based
 	// statistics never invent a play date.
@@ -82,7 +85,7 @@ type Game struct {
 var GameFieldNames = []string{
 	"source", "sourceGameId", "title", "normalizedTitle", "coverURL",
 	"platformNames", "status", "rating", "tags", "genres", "releaseYear",
-	"startedAt", "completedAt", "importedPlaytimeSeconds", "deletedAt",
+	"startedAt", "completedAt", "notes", "importedPlaytimeSeconds", "deletedAt",
 }
 
 // IsDeleted reports whether the record is tombstoned.
@@ -147,6 +150,14 @@ func (g *Game) Validate() error {
 	}
 	if g.Status == StatusCompleted && g.CompletedAt == nil {
 		return fmt.Errorf("completedAt: required when status is completed")
+	}
+	if g.Notes != nil {
+		if len([]rune(*g.Notes)) > 5000 {
+			return fmt.Errorf("notes: must be at most 5000 characters")
+		}
+		if strings.ContainsFunc(*g.Notes, isControlRune) {
+			return fmt.Errorf("notes: must not contain control characters")
+		}
 	}
 	if g.ImportedPlaytimeSeconds < 0 {
 		return fmt.Errorf("importedPlaytimeSeconds: must not be negative")

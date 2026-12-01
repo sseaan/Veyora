@@ -45,7 +45,7 @@ GET https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/
 | `playtime_2weeks` | 不存 | 仅用于导入报告展示"最近两周"，不生成会话 |
 | `rtime_last_played` | 不存 | 不生成会话；不推断完成状态 |
 | — | `status` | 新建时固定 `backlog` |
-| — | `rating` / `tags` / `startedAt` / `completedAt` | 不导入，保持用户值 |
+| — | `rating` / `tags` / `notes` / `startedAt` / `completedAt` | 不导入，保持用户值 |
 
 类型、发行年份等元数据需要额外接口（如 `appdetails`），首版不请求；`genres`、`releaseYear` 保持 `null`，除非用户手动填写。
 

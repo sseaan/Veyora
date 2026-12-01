@@ -8,7 +8,7 @@
   "required": [
     "id", "source", "sourceGameId", "title", "normalizedTitle", "coverURL",
     "platformNames", "status", "rating", "tags", "genres", "releaseYear",
-    "startedAt", "completedAt", "importedPlaytimeSeconds", "createdAt",
+    "startedAt", "completedAt", "notes", "importedPlaytimeSeconds", "createdAt",
     "updatedAt", "deletedAt", "fieldVersions"
   ],
   "properties": {
@@ -80,6 +80,11 @@
         { "type": "null" },
         { "$ref": "https://veyora.dev/contracts/common.schema.json#/$defs/date" }
       ]
+    },
+    "notes": {
+      "type": ["string", "null"],
+      "maxLength": 5000,
+      "description": "Free-form note about the game as a whole. Never written by an import."
     },
     "importedPlaytimeSeconds": {
       "type": "integer",
