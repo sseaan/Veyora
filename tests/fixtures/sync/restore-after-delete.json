@@ -1,0 +1,138 @@
+{
+  "name": "restore-after-delete",
+  "description": "删除后以更新的版本恢复：deletedAt 置空，记录重新可见",
+  "schemaVersion": 1,
+  "devices": {
+    "A": "11111111-1111-4111-8111-111111111111"
+  },
+  "operations": [
+    {
+      "opId": "a5000001-0000-4000-8000-000000000001",
+      "deviceId": "11111111-1111-4111-8111-111111111111",
+      "sequence": 1,
+      "entityType": "game",
+      "entityId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "operation": "create",
+      "payload": {
+        "completedAt": null,
+        "coverURL": null,
+        "genres": [
+          "Action"
+        ],
+        "importedPlaytimeSeconds": 0,
+        "platformNames": [
+          "Steam"
+        ],
+        "rating": null,
+        "releaseYear": 2020,
+        "source": "local",
+        "sourceGameId": null,
+        "startedAt": null,
+        "status": "playing",
+        "tags": [
+          "roguelike"
+        ],
+        "title": "Hades"
+      },
+      "fieldVersions": {
+        "completedAt": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "coverURL": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "genres": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "importedPlaytimeSeconds": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "platformNames": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "rating": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "releaseYear": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "source": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "sourceGameId": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "startedAt": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "status": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "tags": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "title": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        }
+      },
+      "createdAt": "2026-02-01T09:00:00Z",
+      "schemaVersion": 1
+    },
+    {
+      "opId": "a5000002-0000-4000-8000-000000000002",
+      "deviceId": "11111111-1111-4111-8111-111111111111",
+      "sequence": 2,
+      "entityType": "game",
+      "entityId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "operation": "delete",
+      "payload": {},
+      "fieldVersions": {},
+      "createdAt": "2026-02-01T09:10:00Z",
+      "schemaVersion": 1
+    },
+    {
+      "opId": "a5000003-0000-4000-8000-000000000003",
+      "deviceId": "11111111-1111-4111-8111-111111111111",
+      "sequence": 3,
+      "entityType": "game",
+      "entityId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "operation": "update",
+      "payload": {
+        "deletedAt": null
+      },
+      "fieldVersions": {
+        "deletedAt": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 3
+        }
+      },
+      "createdAt": "2026-02-01T09:20:00Z",
+      "schemaVersion": 1
+    }
+  ],
+  "expected": {
+    "conflictCount": 0,
+    "fields": {
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa": {
+        "deleted": false
+      }
+    },
+    "games": {
+      "live": 1,
+      "total": 1
+    }
+  }
+}

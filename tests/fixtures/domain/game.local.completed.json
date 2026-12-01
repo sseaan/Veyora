@@ -1,0 +1,40 @@
+{
+  "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+  "source": "local",
+  "sourceGameId": null,
+  "title": "Outer Wilds",
+  "normalizedTitle": "outer wilds",
+  "coverURL": null,
+  "platformNames": [
+    "Steam"
+  ],
+  "status": "completed",
+  "rating": null,
+  "tags": [
+    "adventure"
+  ],
+  "genres": [
+    "Adventure"
+  ],
+  "releaseYear": 2019,
+  "startedAt": "2026-02-01",
+  "completedAt": "2026-02-10",
+  "importedPlaytimeSeconds": 0,
+  "createdAt": "2026-02-01T09:10:00Z",
+  "updatedAt": "2026-02-01T09:10:00Z",
+  "deletedAt": null,
+  "fieldVersions": {
+    "completedAt": {
+      "deviceId": "22222222-2222-4222-8222-222222222222",
+      "counter": 3
+    },
+    "status": {
+      "deviceId": "22222222-2222-4222-8222-222222222222",
+      "counter": 2
+    },
+    "title": {
+      "deviceId": "22222222-2222-4222-8222-222222222222",
+      "counter": 1
+    }
+  }
+}

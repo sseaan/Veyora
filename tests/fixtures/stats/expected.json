@@ -1,0 +1,263 @@
+{
+  "backlogSeries": {
+    "points": [
+      {
+        "backlog": 1,
+        "completed": 1,
+        "date": "2026-01-31"
+      },
+      {
+        "backlog": 1,
+        "completed": 2,
+        "date": "2026-02-28"
+      }
+    ],
+    "range": {
+      "from": "2026-01-01",
+      "to": "2026-02-28"
+    }
+  },
+  "emptyState": {
+    "canShowDateStats": true,
+    "noGames": false,
+    "noSessions": false,
+    "onlyImported": false
+  },
+  "genreGroups": [
+    {
+      "key": "Action",
+      "seconds": 10800
+    },
+    {
+      "key": "Adventure",
+      "seconds": 10800
+    },
+    {
+      "key": "Platformer",
+      "seconds": 8100
+    },
+    {
+      "key": "RPG",
+      "seconds": 7200
+    }
+  ],
+  "heatmap": {
+    "days": {
+      "2026-01-05": 3600,
+      "2026-01-06": 1800,
+      "2026-01-07": 1800,
+      "2026-01-11": 2700,
+      "2026-01-12": 5400
+    },
+    "end": "2026-01-18",
+    "maxSeconds": 5400,
+    "range": {
+      "from": "2026-01-01",
+      "to": "2026-01-14"
+    },
+    "start": "2025-12-29",
+    "totalSeconds": 15300
+  },
+  "periodComparison": {
+    "current": {
+      "activeDays": 2,
+      "added": 0,
+      "completed": 1,
+      "from": "2026-02-01",
+      "gamesPlayed": 1,
+      "importedSeconds": 0,
+      "localSeconds": 10800,
+      "sessions": 2,
+      "to": "2026-02-28",
+      "totalSeconds": 10800
+    },
+    "previous": {
+      "activeDays": 5,
+      "added": 4,
+      "completed": 1,
+      "from": "2026-01-01",
+      "gamesPlayed": 2,
+      "importedSeconds": 10800,
+      "localSeconds": 15300,
+      "sessions": 5,
+      "to": "2026-01-31",
+      "totalSeconds": 26100
+    },
+    "secondsChange": -0.5862068965517241,
+    "secondsDelta": -15300,
+    "sessionsChange": -0.6,
+    "sessionsDelta": -3
+  },
+  "platformRanking": [
+    {
+      "games": 4,
+      "importedSeconds": 10800,
+      "localSeconds": 26100,
+      "platform": "Steam",
+      "sessions": 7,
+      "totalSeconds": 36900
+    }
+  ],
+  "ranking": [
+    {
+      "gameId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "totalSeconds": 10800
+    },
+    {
+      "gameId": "99999999-9999-4999-8999-999999999999",
+      "totalSeconds": 10800
+    },
+    {
+      "gameId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "totalSeconds": 8100
+    },
+    {
+      "gameId": "88888888-8888-4888-8888-888888888888",
+      "totalSeconds": 7200
+    }
+  ],
+  "recentlyPlayed": [
+    "99999999-9999-4999-8999-999999999999",
+    "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+  ],
+  "releaseYearGroups": [
+    {
+      "key": "2019",
+      "seconds": 10800
+    },
+    {
+      "key": "2020",
+      "seconds": 10800
+    },
+    {
+      "key": "2018",
+      "seconds": 8100
+    },
+    {
+      "key": "2022",
+      "seconds": 7200
+    }
+  ],
+  "statusDistribution": [
+    {
+      "count": 1,
+      "status": "backlog"
+    },
+    {
+      "count": 1,
+      "status": "playing"
+    },
+    {
+      "count": 2,
+      "status": "completed"
+    },
+    {
+      "count": 0,
+      "status": "paused"
+    },
+    {
+      "count": 0,
+      "status": "dropped"
+    }
+  ],
+  "streaks": {
+    "current": 2,
+    "currentStart": "2026-02-01",
+    "longest": 3,
+    "longestEnd": "2026-01-07",
+    "longestStart": "2026-01-05"
+  },
+  "summary": {
+    "activeDays": 7,
+    "averageSessionSeconds": 3728,
+    "backlogCount": 1,
+    "completedCount": 2,
+    "completionRate": 0.5,
+    "deletedSessionCount": 1,
+    "firstPlayedOn": "2026-01-05",
+    "gameCount": 4,
+    "lastPlayedOn": "2026-02-02",
+    "longestSessionSeconds": 7200,
+    "orphanSessions": 1,
+    "playingCount": 1,
+    "sessionCount": 7,
+    "totalImportedSeconds": 10800,
+    "totalLocalSeconds": 26100,
+    "totalSeconds": 36900
+  },
+  "tagGroups": [
+    {
+      "gameCount": 1,
+      "key": "adventure",
+      "seconds": 10800
+    },
+    {
+      "gameCount": 1,
+      "key": "roguelike",
+      "seconds": 10800
+    },
+    {
+      "gameCount": 1,
+      "key": "indie",
+      "seconds": 8100
+    },
+    {
+      "gameCount": 1,
+      "key": "platformer",
+      "seconds": 8100
+    },
+    {
+      "gameCount": 1,
+      "key": "rpg",
+      "seconds": 7200
+    }
+  ],
+  "today": "2026-02-03",
+  "trendDay": {
+    "points": [
+      {
+        "gameCount": 1,
+        "key": "2026-01-05",
+        "seconds": 3600,
+        "sessions": 1
+      },
+      {
+        "gameCount": 1,
+        "key": "2026-01-06",
+        "seconds": 1800,
+        "sessions": 1
+      },
+      {
+        "gameCount": 1,
+        "key": "2026-01-07",
+        "seconds": 1800,
+        "sessions": 1
+      }
+    ],
+    "range": {
+      "from": "2026-01-05",
+      "to": "2026-01-07"
+    }
+  },
+  "trendMonth": {
+    "points": [
+      {
+        "gameCount": 2,
+        "key": "2026-01",
+        "seconds": 15300,
+        "sessions": 5
+      },
+      {
+        "gameCount": 1,
+        "key": "2026-02",
+        "seconds": 10800,
+        "sessions": 2
+      }
+    ],
+    "range": {
+      "from": "2026-01-01",
+      "to": "2026-02-28"
+    }
+  }
+}

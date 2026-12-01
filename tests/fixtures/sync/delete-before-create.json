@@ -1,0 +1,121 @@
+{
+  "name": "delete-before-create",
+  "description": "先收到删除、后收到创建：墓碑仍然生效，不会因创建复活",
+  "schemaVersion": 1,
+  "devices": {
+    "A": "11111111-1111-4111-8111-111111111111",
+    "B": "22222222-2222-4222-8222-222222222222"
+  },
+  "operations": [
+    {
+      "opId": "b6000001-0000-4000-8000-000000000001",
+      "deviceId": "22222222-2222-4222-8222-222222222222",
+      "sequence": 1,
+      "entityType": "game",
+      "entityId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "operation": "delete",
+      "payload": {},
+      "fieldVersions": {},
+      "createdAt": "2026-02-01T09:10:00Z",
+      "schemaVersion": 1
+    },
+    {
+      "opId": "a6000001-0000-4000-8000-000000000001",
+      "deviceId": "11111111-1111-4111-8111-111111111111",
+      "sequence": 1,
+      "entityType": "game",
+      "entityId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "operation": "create",
+      "payload": {
+        "completedAt": null,
+        "coverURL": null,
+        "genres": [
+          "Action"
+        ],
+        "importedPlaytimeSeconds": 0,
+        "platformNames": [
+          "Steam"
+        ],
+        "rating": null,
+        "releaseYear": 2020,
+        "source": "local",
+        "sourceGameId": null,
+        "startedAt": null,
+        "status": "playing",
+        "tags": [
+          "roguelike"
+        ],
+        "title": "Hades"
+      },
+      "fieldVersions": {
+        "completedAt": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "coverURL": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "genres": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "importedPlaytimeSeconds": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "platformNames": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "rating": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "releaseYear": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "source": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "sourceGameId": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "startedAt": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "status": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "tags": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "title": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        }
+      },
+      "createdAt": "2026-02-01T09:00:00Z",
+      "schemaVersion": 1
+    }
+  ],
+  "expected": {
+    "conflictCount": 0,
+    "fields": {
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa": {
+        "deleted": true,
+        "title": "Hades"
+      }
+    },
+    "games": {
+      "live": 0,
+      "total": 1
+    }
+  }
+}

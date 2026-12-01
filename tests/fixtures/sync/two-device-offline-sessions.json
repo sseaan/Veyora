@@ -1,0 +1,221 @@
+{
+  "name": "two-device-offline-sessions",
+  "description": "两台设备离线各新增一条会话，联网后两条都保留",
+  "schemaVersion": 1,
+  "devices": {
+    "A": "11111111-1111-4111-8111-111111111111",
+    "B": "22222222-2222-4222-8222-222222222222"
+  },
+  "operations": [
+    {
+      "opId": "a0000001-0000-4000-8000-000000000001",
+      "deviceId": "11111111-1111-4111-8111-111111111111",
+      "sequence": 1,
+      "entityType": "game",
+      "entityId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "operation": "create",
+      "payload": {
+        "completedAt": null,
+        "coverURL": null,
+        "genres": [
+          "Action"
+        ],
+        "importedPlaytimeSeconds": 0,
+        "platformNames": [
+          "Steam"
+        ],
+        "rating": null,
+        "releaseYear": 2020,
+        "source": "local",
+        "sourceGameId": null,
+        "startedAt": null,
+        "status": "playing",
+        "tags": [
+          "roguelike"
+        ],
+        "title": "Hades"
+      },
+      "fieldVersions": {
+        "completedAt": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "coverURL": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "genres": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "importedPlaytimeSeconds": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "platformNames": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "rating": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "releaseYear": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "source": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "sourceGameId": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "startedAt": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "status": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "tags": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "title": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        }
+      },
+      "createdAt": "2026-02-01T09:00:00Z",
+      "schemaVersion": 1
+    },
+    {
+      "opId": "a0000002-0000-4000-8000-000000000002",
+      "deviceId": "11111111-1111-4111-8111-111111111111",
+      "sequence": 2,
+      "entityType": "playSession",
+      "entityId": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "operation": "create",
+      "payload": {
+        "durationSeconds": 1800,
+        "endedAt": null,
+        "gameId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "note": null,
+        "platformName": null,
+        "playedOn": "2026-02-01",
+        "startedAt": null
+      },
+      "fieldVersions": {
+        "durationSeconds": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 2
+        },
+        "endedAt": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 2
+        },
+        "gameId": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 2
+        },
+        "note": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 2
+        },
+        "platformName": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 2
+        },
+        "playedOn": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 2
+        },
+        "startedAt": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 2
+        }
+      },
+      "createdAt": "2026-02-01T09:05:00Z",
+      "schemaVersion": 1
+    },
+    {
+      "opId": "b0000001-0000-4000-8000-000000000001",
+      "deviceId": "22222222-2222-4222-8222-222222222222",
+      "sequence": 1,
+      "entityType": "playSession",
+      "entityId": "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+      "operation": "create",
+      "payload": {
+        "durationSeconds": 2400,
+        "endedAt": null,
+        "gameId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "note": null,
+        "platformName": null,
+        "playedOn": "2026-02-02",
+        "startedAt": null
+      },
+      "fieldVersions": {
+        "durationSeconds": {
+          "deviceId": "22222222-2222-4222-8222-222222222222",
+          "counter": 1
+        },
+        "endedAt": {
+          "deviceId": "22222222-2222-4222-8222-222222222222",
+          "counter": 1
+        },
+        "gameId": {
+          "deviceId": "22222222-2222-4222-8222-222222222222",
+          "counter": 1
+        },
+        "note": {
+          "deviceId": "22222222-2222-4222-8222-222222222222",
+          "counter": 1
+        },
+        "platformName": {
+          "deviceId": "22222222-2222-4222-8222-222222222222",
+          "counter": 1
+        },
+        "playedOn": {
+          "deviceId": "22222222-2222-4222-8222-222222222222",
+          "counter": 1
+        },
+        "startedAt": {
+          "deviceId": "22222222-2222-4222-8222-222222222222",
+          "counter": 1
+        }
+      },
+      "createdAt": "2026-02-01T09:10:00Z",
+      "schemaVersion": 1
+    }
+  ],
+  "deliveryOrders": [
+    [
+      0,
+      1,
+      2
+    ],
+    [
+      0,
+      2,
+      1
+    ]
+  ],
+  "expected": {
+    "conflictCount": 0,
+    "cursor": {
+      "11111111-1111-4111-8111-111111111111": 2,
+      "22222222-2222-4222-8222-222222222222": 1
+    },
+    "games": {
+      "live": 1,
+      "total": 1
+    },
+    "sessions": {
+      "live": 2,
+      "total": 2
+    }
+  }
+}

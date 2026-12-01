@@ -1,0 +1,54 @@
+{
+  "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  "source": "steam",
+  "sourceGameId": "1145360",
+  "title": "Hades",
+  "normalizedTitle": "hades",
+  "coverURL": "https://media.steampowered.com/steamcommunity/public/images/apps/1145360/abc.jpg",
+  "platformNames": [
+    "Steam"
+  ],
+  "status": "completed",
+  "rating": 9.5,
+  "tags": [
+    "roguelike",
+    "action"
+  ],
+  "genres": [
+    "Action",
+    "Roguelike"
+  ],
+  "releaseYear": 2020,
+  "startedAt": "2026-01-05",
+  "completedAt": "2026-01-20",
+  "importedPlaytimeSeconds": 3600,
+  "createdAt": "2026-02-01T09:00:00Z",
+  "updatedAt": "2026-02-01T09:45:00Z",
+  "deletedAt": null,
+  "fieldVersions": {
+    "completedAt": {
+      "deviceId": "11111111-1111-4111-8111-111111111111",
+      "counter": 5
+    },
+    "importedPlaytimeSeconds": {
+      "deviceId": "11111111-1111-4111-8111-111111111111",
+      "counter": 6
+    },
+    "rating": {
+      "deviceId": "11111111-1111-4111-8111-111111111111",
+      "counter": 3
+    },
+    "startedAt": {
+      "deviceId": "11111111-1111-4111-8111-111111111111",
+      "counter": 4
+    },
+    "status": {
+      "deviceId": "11111111-1111-4111-8111-111111111111",
+      "counter": 2
+    },
+    "title": {
+      "deviceId": "11111111-1111-4111-8111-111111111111",
+      "counter": 1
+    }
+  }
+}
