@@ -1,0 +1,6 @@
+{
+  "modelVersion": "26.0.1",
+  "description": "Veyora: a local-first personal game record app for HarmonyOS.",
+  "dependencies": {},
+  "devDependencies": {}
+}

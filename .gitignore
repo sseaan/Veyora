@@ -1,11 +1,11 @@
 # Build output
-bin/
-dist/
+/bin/
+/dist/
 *.test
 *.out
 
 # Go
-data/
+/data/
 *.db
 *.db-wal
 *.db-shm
@@ -20,7 +20,12 @@ DerivedData/
 
 # HarmonyOS
 apps/harmonyos/**/build/
+apps/harmonyos/.idea/
+apps/harmonyos/.sign/
+apps/harmonyos/.appanalyzer/
+apps/harmonyos/.hvigor/
 apps/harmonyos/**/.hvigor/
+apps/harmonyos/oh_modules/
 apps/harmonyos/**/oh_modules/
 apps/harmonyos/**/.preview/
 apps/harmonyos/**/local.properties

@@ -1,0 +1,3 @@
+# Veyora keeps obfuscation disabled for the first release so stack traces stay
+# readable while the sync protocol is still settling.
+-enable-property-obfuscation
