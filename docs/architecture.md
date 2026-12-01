@@ -20,7 +20,7 @@ apps/macos (Swift/SwiftUI)      apps/harmonyos (ArkTS/ArkUI)
 | 层 | 位置 | 职责 |
 | --- | --- | --- |
 | 契约 | `/contracts` | 字段、枚举、顺序规则、错误码；不得与实现分叉 |
-| 参考实现 | `internal/domain`, `internal/stats`, `internal/syncfile` | 纯逻辑：校验、合并、统计、加密封装与 manifest 规范化；三端测试的基准 |
+| 参考实现 | `internal/domain`, `internal/stats`, `internal/syncfile`, `internal/steam` | 纯逻辑：校验、合并、统计、加密封装、Steam 映射；三端测试的基准 |
 | 服务端 | `services/sync-server` | 认证、幂等操作日志、游标、设备管理 |
 | 客户端 | `apps/macos`, `apps/harmonyos` | 本地库、UI、导入、传输适配器、安全存储 |
 | 验收数据 | `tests/fixtures` | 跨平台共享的合并与统计夹具 |
@@ -60,9 +60,39 @@ apps/macos (Swift/SwiftUI)      apps/harmonyos (ArkTS/ArkUI)
 | 3 macOS 客户端 | 完成 |
 | 4 HarmonyOS 客户端 | 完成 |
 | 5 S3/WebDAV 与加密 | 完成 |
-| 6 Steam 导入 | 未开始 |
+| 6 Steam 导入 | 完成 |
 | 7 统计与跨端体验 | 未开始 |
 | 8 稳定性与发布 | 未开始 |
+
+## Steam 导入与艺术图
+
+```text
+Steam Web API ──GetPlayerSummaries/GetOwnedGames──┐
+                                                  ├─ SteamMapping（纯函数，三端对齐）
+Steam Store API ──appdetails（按需）──────────────┘
+        │
+        ├─ 导入：预览（不写入）→ 逐项 create/update（走正常操作日志）→ 报告
+        ├─ 元数据：详情页按需拉取，7 天缓存，只更新 genres/releaseYear/coverURL
+        └─ 外链：SteamDB（只跳转，不抓取）
+
+SteamGridDB API（可选）──games/steam + grids/heroes──> coverArtURL / heroArtURL
+```
+
+关键点：
+
+1. **凭据只在本机**：Steam API Key 与 SteamGridDB Key 分别存 Keychain / Asset Store，不进数据库、
+   同步对象、日志或报告；SteamID 存在本地设置表。
+2. **导入幂等**：去重键 `steam:<appid>`；用户删掉的游戏不会复活；第二次导入只产生 `unchanged`。
+3. **标题保护**：本机 `steam_title_at_import` 标记上一次导入写入的标题；标记缺失（旧数据/新设备）
+   时按“保护用户标题”处理，绝不覆盖。
+4. **用户字段不可写**：状态、评分、标签、备注、日期、艺术图覆盖字段导入永不触碰；每次实际变化都
+   是普通 `update` 操作，跨设备按字段合并。
+5. **元数据按需**：导入阶段不请求 `appdetails`；详情页首次打开或手动刷新时拉取，只写
+   `genres`/`releaseYear`/`coverURL`，空结果不覆盖已有值。
+6. **SteamDB 只做外链**：没有公开 API，抓取页面违反其条款；应用只提供 `steamdb.info/app/<id>/` 链接。
+7. **SteamGridDB 可选**：没有 Key 时完全使用 Steam 官方图；选择结果写入
+   `coverArtURL`/`heroArtURL`/`artworkAttribution`/`artworkSourceURL` 并随同步数据同步。
+   只使用文档化端点、24h 内存缓存、300ms 串行间隔、429 退避，不批量预取、不下载素材。
 
 ## 文件后端（S3 / WebDAV）
 
@@ -102,6 +132,7 @@ apps/macos/Sources/VeyoraCore          （可单测，无 SwiftUI 依赖）
   Sync/File/ 加密封装、manifest、S3 与 WebDAV 适配器、FileSyncTransport
   Security/ Keychain 凭据存储
   Stats/    与 internal/stats 对齐的统计实现
+  Steam/    Steam Web/Store 客户端、导入映射、SteamGridDB 客户端
 apps/macos/Sources/VeyoraApp           SwiftUI 界面
 ```
 
@@ -109,8 +140,8 @@ apps/macos/Sources/VeyoraApp           SwiftUI 界面
 读取不经过网络；同步引擎按 `opId` 幂等推送、按向量游标拉取、每批提交后推进游标。
 未知字段保存在 `games.extra_fields` / `play_sessions.extra_fields`，升级不丢数据。
 
-测试：`swift test` 会读取 `/tests/fixtures` 的同一批 JSON，验证合并、统计、迁移、加密向量与 manifest
-checksum；`FileSyncTransportTests` 用内存对象存储跑双设备合并、并发写入、快照引导与口令错误；
+测试：`swift test` 会读取 `/tests/fixtures` 的同一批 JSON，验证合并、统计、迁移、加密向量、manifest
+checksum、Steam 映射/标题保护/元数据与 SteamGridDB 请求；`FileSyncTransportTests` 用内存对象存储跑双设备合并、并发写入、快照引导与口令错误；
 `LiveServerTests` 在提供 `VEYORA_TEST_SERVER_URL` / `VEYORA_TEST_SERVER_TOKEN` 时对真实 Go 服务做协议往返。
 
 ## HarmonyOS 客户端分层
@@ -121,6 +152,7 @@ apps/harmonyos/entry/src/main/ets
   data/       RDB schema/迁移、游戏/会话仓库、操作日志、设置与游标
   services/   HTTP 传输、Asset Store 凭据、同步引擎、冲突处理
   services/sync/file/ 加密封装、manifest、S3/WebDAV 适配器、FileSyncTransport
+  services/steam/     Steam 客户端、导入映射/服务、SteamGridDB 客户端
   pages/      游戏库、详情、编辑、会话、时间线、统计、设置、全屏引导
   common/     主题 token、HDS 沉浸材质/标题栏、路由参数
 ```
@@ -128,7 +160,7 @@ apps/harmonyos/entry/src/main/ets
 写入路径与契约一致：一次编辑 = 一个 RDB 事务（业务行 + `change_operations` 行），
 读取不经过网络；同步引擎按 `opId` 幂等推送、按向量游标拉取、每批提交后推进游标。
 `ohosTest` 通过 rawfile 读取 `/tests/fixtures` 的同一批 JSON，在设备上验证合并、统计、加密向量、
-manifest checksum 与文件传输（内存对象存储）。
+manifest checksum、文件传输（内存对象存储）与 Steam 映射/元数据/艺术图链接。
 
 UI 采用 `HdsNavigation` + `HdsTabs` 的悬浮底栏和沉浸标题栏；首次启动是全屏引导页，
 完成后 `router.replaceUrl` 进入主页。
