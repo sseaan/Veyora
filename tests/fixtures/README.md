@@ -7,6 +7,7 @@ tests/fixtures/
   domain/      完整实体（Game / PlaySession），用于校验与序列化往返
   sync/        变更操作场景与期望结果，用于合并算法
   stats/       统计数据集与期望数字
+  file-sync/   sync-v1 加密对象、manifest 与快照（S3 / WebDAV）
   gen/main.go  生成器（go run tests/fixtures/gen/main.go）
 ```
 
@@ -58,6 +59,21 @@ tests/fixtures/
   `releaseYearGroups`、`statusDistribution`、`periodComparison`、
   `backlogSeries`、`emptyState`。
 - 浮点比较容差 `1e-9`。
+
+## `file-sync/*.json`
+
+S3 / WebDAV 后端的共享裁决数据，见 `contracts/sync/sync-v1-file-format.md`：
+
+- `vectors.json`：加密对象向量。每个 case 给出 `passphrase`、`prefix`、`path`、
+  `iterations`、`saltHex`、`nonceHex`、明文、明文 `sha256`、完整 `envelopeHex`
+  以及一个被篡改的 `tamperedEnvelopeHex`。客户端必须能用同样的输入**逐字节复现**
+  `envelopeHex`，并且解密失败必须映射为 `decryption_failed`。
+  `iterations` 用 12000 而不是生产值 600000，只为让测试更快。
+- `manifest.json`：一份合法 manifest，`checksum` 按 §3.1 的规范化形式计算。
+  客户端必须能复算 checksum；`manifest.tampered.json` 只多 +1 `revision`，
+  校验必须失败（`integrity_failed`）。
+- `snapshot.json`：快照明文，含一条墓碑会话。客户端导入测试必须保留墓碑，
+  且不生成新的本地操作。
 
 ## 修改夹具
 

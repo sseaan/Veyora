@@ -13,7 +13,7 @@
 | `sync/conflict-record.schema.json` | 冲突记录（仅本地） |
 | `sync/sync-protocol.md` | 同步语义、HTTP 接口、错误契约 |
 | `sync/merge-rules.md` | 字段级合并与所有边界情况 |
-| `sync/sync-v1-file-format.md` | S3/WebDAV 对象布局、加密封装、manifest |
+| `sync/sync-v1-file-format.md` | S3/WebDAV 对象布局、加密封装、manifest 规范化、后端切换 |
 | `sync/statistics.md` | 统计口径与排除规则 |
 | `steam/import-mapping.md` | Steam 字段映射、合并与错误处理 |
 
@@ -36,5 +36,7 @@
 ## 验证方式
 
 - 共享夹具在 `/tests/fixtures`，由 Go、Swift 与 ArkTS 测试共同读取。
-- Go 参考实现：`internal/domain`（模型、校验、合并）、`internal/stats`（统计）。
+- Go 参考实现：`internal/domain`（模型、校验、合并）、`internal/stats`（统计）、
+  `internal/syncfile`（加密对象封装、manifest 规范化与 checksum）。
+- 文件后端夹具：`tests/fixtures/file-sync/`，Swift 与 ArkTS 必须逐字节复现其中的密文与 checksum。
 - 重新生成夹具：`go run tests/fixtures/gen/main.go`。

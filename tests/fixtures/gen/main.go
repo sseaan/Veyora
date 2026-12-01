@@ -9,6 +9,7 @@
 package main
 
 import (
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -16,6 +17,7 @@ import (
 	"time"
 
 	"github.com/sseaan/Veyora/internal/domain"
+	"github.com/sseaan/Veyora/internal/syncfile"
 )
 
 const (
@@ -116,6 +118,7 @@ func main() {
 	must(os.MkdirAll(filepath.Join(root, "domain"), 0o755))
 	must(os.MkdirAll(filepath.Join(root, "sync"), 0o755))
 	must(os.MkdirAll(filepath.Join(root, "stats"), 0o755))
+	must(os.MkdirAll(filepath.Join(root, "file-sync"), 0o755))
 
 	writeJSON(filepath.Join(root, "domain", "game.steam.imported.json"), steamGame())
 	writeJSON(filepath.Join(root, "domain", "game.local.completed.json"), localCompletedGame())
@@ -129,6 +132,8 @@ func main() {
 	ds := statsDataset()
 	writeJSON(filepath.Join(root, "stats", "dataset.json"), ds)
 	writeJSON(filepath.Join(root, "stats", "expected.json"), statsExpected())
+
+	writeFileSyncFixtures(root)
 
 	fmt.Println("fixtures written to", root)
 }
@@ -659,3 +664,195 @@ func statsExpected() map[string]any {
 }
 
 func ptrTime(t time.Time) *time.Time { return &t }
+
+// MARK: - sync-v1 file backend fixtures
+
+// fileSyncIterations is deliberately far below the 600000 production default:
+// the fixtures exist to prove byte-for-byte parity, not to cost seconds.
+const fileSyncIterations = 12000
+
+var devAStr = string(devA)
+var devBStr = string(devB)
+
+type envelopeVector struct {
+	Name                string `json:"name"`
+	Note                string `json:"note"`
+	Passphrase          string `json:"passphrase"`
+	Prefix              string `json:"prefix"`
+	Path                string `json:"path"`
+	Iterations          uint32 `json:"iterations"`
+	SaltHex             string `json:"saltHex"`
+	NonceHex            string `json:"nonceHex"`
+	Plaintext           string `json:"plaintext"`
+	PlaintextSHA256     string `json:"plaintextSha256"`
+	EnvelopeHex         string `json:"envelopeHex"`
+	TamperedEnvelopeHex string `json:"tamperedEnvelopeHex"`
+}
+
+type fileSyncVectors struct {
+	Format           string           `json:"format"`
+	KDF              string           `json:"kdf"`
+	AEAD             string           `json:"aead"`
+	Cases            []envelopeVector `json:"cases"`
+	ManifestChecksum string           `json:"manifestChecksum"`
+	ManifestPath     string           `json:"manifestPath"`
+}
+
+func writeFileSyncFixtures(root string) {
+	dir := filepath.Join(root, "file-sync")
+
+	manifest := exampleManifest()
+	must(manifest.Seal())
+	writeJSON(filepath.Join(dir, "manifest.json"), manifest)
+
+	tampered := exampleManifest()
+	must(tampered.Seal())
+	tampered.Revision++
+	writeJSON(filepath.Join(dir, "manifest.tampered.json"), tampered)
+
+	writeJSON(filepath.Join(dir, "snapshot.json"), exampleSnapshot())
+
+	writeJSON(filepath.Join(dir, "vectors.json"), fileSyncVectors{
+		Format:           syncfile.Format,
+		KDF:              "PBKDF2-HMAC-SHA256",
+		AEAD:             "AES-256-GCM",
+		ManifestChecksum: manifest.Checksum,
+		ManifestPath:     "manifest.v1.enc",
+		Cases: []envelopeVector{
+			envelopeCase(
+				"chunk-object",
+				"chunk plaintext with non-ASCII notes and quotes",
+				`{"schemaVersion":1,"deviceId":"11111111-1111-4111-8111-111111111111","operations":[{"opId":"0f4b9a52-1c0e-4a6c-9d1f-3a0b0d5b1a11","deviceId":"11111111-1111-4111-8111-111111111111","sequence":1,"entityType":"playSession","entityId":"cccccccc-cccc-4ccc-8ccc-cccccccccccc","operation":"create","payload":{"note":"第一次通关 \"别剧透\" <&> / 世界 🎮","durationSeconds":3600},"fieldVersions":{"note":{"deviceId":"11111111-1111-4111-8111-111111111111","counter":1}},"createdAt":"2026-02-01T09:00:00Z"}]}`,
+				"changes/11111111-1111-4111-8111-111111111111/0000000001-0000000001.json.enc",
+			),
+			envelopeCase(
+				"snapshot-object",
+				"snapshot plaintext is the largest object; AAD binds it to its path",
+				`{"schemaVersion":1,"format":"sync-v1","snapshotId":"5f0f2b1c-9f4e-4f0a-9b2c-3d4e5f607182","createdAt":"2026-02-01T09:30:00Z","deviceId":"22222222-2222-4222-8222-222222222222","cursor":{"11111111-1111-4111-8111-111111111111":500},"games":[],"sessions":[]}`,
+				"snapshots/5f0f2b1c-9f4e-4f0a-9b2c-3d4e5f607182.json.enc",
+			),
+			envelopeCase(
+				"unicode-prefix",
+				"prefix and path are part of the AAD, so a moved object stops decrypting",
+				`{"hello":"世界"}`,
+				"changes/22222222-2222-4222-8222-222222222222/0000000501-0000000501.json.enc",
+			),
+		},
+	})
+}
+
+func envelopeCase(name, note, plaintext, path string) envelopeVector {
+	salt := mustHex("000102030405060708090a0b0c0d0e0f")
+	nonce := mustHex("0f0e0d0c0b0a090807060504")
+	prefix := "veyora-sync"
+	passphrase := "correct horse battery staple"
+	aad := syncfile.ObjectAAD(prefix, path)
+	object, err := syncfile.Encrypt([]byte(plaintext), passphrase, aad, salt, nonce, fileSyncIterations)
+	must(err)
+
+	tampered := append([]byte(nil), object...)
+	tampered[len(tampered)-1] ^= 0x01
+
+	return envelopeVector{
+		Name:                name,
+		Note:                note,
+		Passphrase:          passphrase,
+		Prefix:              prefix,
+		Path:                path,
+		Iterations:          fileSyncIterations,
+		SaltHex:             hex.EncodeToString(salt),
+		NonceHex:            hex.EncodeToString(nonce),
+		Plaintext:           plaintext,
+		PlaintextSHA256:     syncfile.SHA256Hex([]byte(plaintext)),
+		EnvelopeHex:         hex.EncodeToString(object),
+		TamperedEnvelopeHex: hex.EncodeToString(tampered),
+	}
+}
+
+func mustHex(value string) []byte {
+	decoded, err := hex.DecodeString(value)
+	must(err)
+	return decoded
+}
+
+// exampleManifest deliberately contains characters that stock JSON encoders
+// escape differently (`<`, `&`, `/`, emoji) so the three implementations must
+// agree on the canonical form to verify the checksum.
+func exampleManifest() *syncfile.Manifest {
+	return &syncfile.Manifest{
+		SchemaVersion: syncfile.SchemaVersion,
+		Format:        syncfile.Format,
+		Prefix:        "veyora-sync",
+		CreatedAt:     "2026-02-01T09:00:00Z",
+		UpdatedAt:     "2026-02-01T09:30:00Z",
+		Revision:      3,
+		Devices: []syncfile.ManifestDevice{
+			{
+				DeviceID:    devAStr,
+				DisplayName: "Sean 的 Mac",
+				Platform:    "macos",
+				LastSeenAt:  "2026-02-01T09:30:00Z",
+			},
+			{
+				DeviceID:    devBStr,
+				DisplayName: "Pixel <&> \"/\" 🎮",
+				Platform:    "harmonyos",
+				LastSeenAt:  "2026-02-01T09:05:00Z",
+			},
+		},
+		Chunks: []syncfile.ManifestChunk{
+			{
+				DeviceID:       devAStr,
+				Start:          1,
+				End:            2,
+				Path:           syncfile.ChunkPath(devAStr, 1, 2),
+				OperationCount: 2,
+				MaxSequence:    2,
+				SHA256:         "aa11bb22cc33dd44ee55ff6677889900aabbccddeeff00112233445566778899",
+			},
+			{
+				DeviceID:       devAStr,
+				Start:          3,
+				End:            3,
+				Path:           syncfile.ChunkPath(devAStr, 3, 3),
+				OperationCount: 1,
+				MaxSequence:    3,
+				SHA256:         "bb22cc33dd44ee55ff6677889900aabbccddeeff00112233445566778899aa11",
+			},
+		},
+		Snapshots: []syncfile.ManifestSnapshot{
+			{
+				ID:        "5f0f2b1c-9f4e-4f0a-9b2c-3d4e5f607182",
+				Path:      syncfile.SnapshotPath("5f0f2b1c-9f4e-4f0a-9b2c-3d4e5f607182"),
+				UpTo:      map[string]uint64{devAStr: 2, devBStr: 1},
+				CreatedAt: "2026-02-01T09:20:00Z",
+				SHA256:    "cc33dd44ee55ff6677889900aabbccddeeff00112233445566778899aa11bb22",
+			},
+		},
+	}
+}
+
+func exampleSnapshot() map[string]any {
+	game := localCompletedGame()
+	session := basicSession()
+	tombstoned := basicSession()
+	tombstoned.ID = sess2
+	tombstoned.GameID = gameB
+	deletedAt := mustTime(ts(20))
+	tombstoned.DeletedAt = &deletedAt
+	tombstoned.Note = nil
+	tombstoned.FieldVersions = domain.FieldVersions{
+		"playedOn":        stamp(devA, 4),
+		"durationSeconds": stamp(devA, 4),
+	}
+	return map[string]any{
+		"schemaVersion": 1,
+		"format":        syncfile.Format,
+		"snapshotId":    "5f0f2b1c-9f4e-4f0a-9b2c-3d4e5f607182",
+		"createdAt":     ts(30),
+		"deviceId":      devBStr,
+		"cursor":        map[string]uint64{devAStr: 3, devBStr: 3},
+		"games":         []*domain.Game{game},
+		"sessions":      []*domain.PlaySession{session, tombstoned},
+	}
+}
