@@ -849,12 +849,10 @@ public extension Statistics {
 
         let trend = (try? trend(dataset, granularity: effective, range: trendRange, today: today, firstWeekday: firstWeekday)) ?? []
 
-        // Heatmap: last 53 weeks, bounded by the selected range and today.
+        // Heatmap: always the last 53 weeks ending at the range end (never in
+        // the future), independent of how narrow the selected range is.
         let heatmapEnd = min(range.to ?? today, today)
-        let heatmapStart = maxOf(
-            heatmapEnd.adding(days: -370),
-            range.from ?? heatmapEnd.adding(days: -370)
-        )
+        let heatmapStart = heatmapEnd.adding(days: -370)
         let heatmap = (try? self.heatmap(
             dataset,
             range: CivilDateRange(from: heatmapStart, to: heatmapEnd),
@@ -906,7 +904,4 @@ public extension Statistics {
         )
     }
 
-    private static func maxOf(_ left: CivilDate, _ right: CivilDate) -> CivilDate {
-        left >= right ? left : right
-    }
 }

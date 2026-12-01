@@ -70,6 +70,12 @@ final class StatsDashboardTests: XCTestCase {
         XCTAssertLessThan(dashboard.trend.count, 300)
     }
 
+    func testHeatmapShowsTheSameWindowForNarrowRanges() {
+        let recent = Statistics.dashboard(dataset, preset: .last30, today: today)
+        XCTAssertGreaterThanOrEqual(recent.heatmap.weeks.count, 53)
+        XCTAssertLessThanOrEqual(recent.heatmap.end, today.adding(days: 7))
+    }
+
     func testHeatmapIsCappedToTheLast53Weeks() throws {
         let oldSession = PlaySession(
             gameId: dataset.games.first!.id,

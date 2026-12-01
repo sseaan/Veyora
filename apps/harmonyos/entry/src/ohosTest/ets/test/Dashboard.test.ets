@@ -66,6 +66,7 @@ export default function dashboardTest() {
 
       const month: StatsDashboard = computeStatsDashboard(dataset, RANGE_THIS_MONTH, 'day', today);
       expect(month.comparison === null).assertFalse();
+      expect(month.heatmap.weeks.length >= 53).assertTrue();
       if (month.comparison !== null) {
         expect(month.comparison.current.sessions).assertEqual(month.period.sessions);
       }

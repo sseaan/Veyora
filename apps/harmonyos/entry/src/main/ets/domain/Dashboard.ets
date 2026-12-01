@@ -74,10 +74,6 @@ function dayCount(from: string, to: string): number {
   return Math.max(1, CivilDate.daysBetween(from, to) + 1);
 }
 
-function maxDate(left: string, right: string): string {
-  return left > right ? left : right;
-}
-
 function minDate(left: string, right: string): string {
   return left < right ? left : right;
 }
@@ -137,8 +133,10 @@ export function computeStatsDashboard(
 
   const trend: StatsBucket[] = Statistics.trend(dataset, effective, trendFrom, to, today, 1);
 
+  // Heatmap is always the last 53 weeks ending at the range end (never in the
+  // future), independent of how narrow the selected range is.
   const heatmapEnd: string = minDate(to, today);
-  const heatmapStart: string = maxDate(CivilDate.addDays(heatmapEnd, -370), from);
+  const heatmapStart: string = CivilDate.addDays(heatmapEnd, -370);
   let heatmap: StatsHeatmap;
   try {
     heatmap = Statistics.heatmap(dataset, heatmapStart, heatmapEnd, 1);
