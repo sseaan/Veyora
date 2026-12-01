@@ -1,0 +1,661 @@
+//go:build ignore
+
+// Command gen writes the cross-platform fixtures in /tests/fixtures.
+//
+// The fixtures are checked in and consumed as plain data by the Go, Swift and
+// ArkTS test suites, so both clients are verified against the same bytes. Run:
+//
+//	go run tests/fixtures/gen/main.go
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/sseaan/Veyora/internal/domain"
+)
+
+const (
+	devA = domain.DeviceID("11111111-1111-4111-8111-111111111111")
+	devB = domain.DeviceID("22222222-2222-4222-8222-222222222222")
+)
+
+var (
+	gameA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+	gameB = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+	sess1 = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+	sess2 = "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
+	sess3 = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
+	sess4 = "99999999-9999-4999-8999-999999999999"
+)
+
+func ts(minute int) string {
+	base := time.Date(2026, 2, 1, 9, 0, 0, 0, time.UTC)
+	return base.Add(time.Duration(minute) * time.Minute).Format(time.RFC3339)
+}
+
+func stamp(device domain.DeviceID, counter uint64) domain.VersionStamp {
+	return domain.VersionStamp{DeviceID: device, Counter: counter}
+}
+
+func raw(v any) json.RawMessage {
+	b, err := json.Marshal(v)
+	if err != nil {
+		panic(err)
+	}
+	return b
+}
+
+type opSpec struct {
+	device    domain.DeviceID
+	sequence  uint64
+	opID      string
+	entity    domain.EntityType
+	entityID  string
+	operation domain.Operation
+	payload   map[string]any
+	minute    int
+}
+
+func makeOp(o opSpec) domain.ChangeOperation {
+	fieldVersions := domain.FieldVersions{}
+	payload := map[string]json.RawMessage{}
+	for field, value := range o.payload {
+		payload[field] = raw(value)
+		fieldVersions[field] = stamp(o.device, o.sequence)
+	}
+	op := domain.ChangeOperation{
+		OpID:          o.opID,
+		DeviceID:      o.device,
+		Sequence:      o.sequence,
+		EntityType:    o.entity,
+		EntityID:      o.entityID,
+		Operation:     o.operation,
+		Payload:       payload,
+		FieldVersions: fieldVersions,
+		CreatedAt:     mustTime(ts(o.minute)),
+		SchemaVersion: domain.SchemaVersion,
+	}
+	if err := op.Validate(); err != nil {
+		panic(fmt.Sprintf("invalid generated op %s: %v", o.opID, err))
+	}
+	return op
+}
+
+func mustTime(s string) time.Time {
+	t, err := time.Parse(time.RFC3339, s)
+	if err != nil {
+		panic(err)
+	}
+	return t
+}
+
+// Scenario is the fixture shape shared by all three test suites.
+type Scenario struct {
+	Name          string                   `json:"name"`
+	Description   string                   `json:"description"`
+	SchemaVersion int                      `json:"schemaVersion"`
+	Devices       map[string]string        `json:"devices"`
+	Operations    []domain.ChangeOperation `json:"operations"`
+	// DeliveryOrders lists alternative operation index orders that must all
+	// converge to the same state. The empty list means document order.
+	DeliveryOrders [][]int        `json:"deliveryOrders,omitempty"`
+	Expected       map[string]any `json:"expected"`
+}
+
+type gameDoc struct {
+	Games    []*domain.Game        `json:"games"`
+	Sessions []*domain.PlaySession `json:"sessions"`
+}
+
+func main() {
+	root := "tests/fixtures"
+	must(os.MkdirAll(filepath.Join(root, "domain"), 0o755))
+	must(os.MkdirAll(filepath.Join(root, "sync"), 0o755))
+	must(os.MkdirAll(filepath.Join(root, "stats"), 0o755))
+
+	writeJSON(filepath.Join(root, "domain", "game.steam.imported.json"), steamGame())
+	writeJSON(filepath.Join(root, "domain", "game.local.completed.json"), localCompletedGame())
+	writeJSON(filepath.Join(root, "domain", "play-session.basic.json"), basicSession())
+	writeJSON(filepath.Join(root, "domain", "play-session.timed.json"), timedSession())
+
+	for _, sc := range scenarios() {
+		writeJSON(filepath.Join(root, "sync", sc.Name+".json"), sc)
+	}
+
+	ds := statsDataset()
+	writeJSON(filepath.Join(root, "stats", "dataset.json"), ds)
+	writeJSON(filepath.Join(root, "stats", "expected.json"), statsExpected())
+
+	fmt.Println("fixtures written to", root)
+}
+
+func writeJSON(path string, v any) {
+	b, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		panic(err)
+	}
+	b = append(b, '\n')
+	must(os.WriteFile(path, b, 0o644))
+	fmt.Println("wrote", path)
+}
+
+func must(err error) {
+	if err != nil {
+		panic(err)
+	}
+}
+
+func steamGame() *domain.Game {
+	sourceID := "1145360"
+	cover := "https://media.steampowered.com/steamcommunity/public/images/apps/1145360/abc.jpg"
+	rating := 9.5
+	year := 2020
+	started := domain.MustParseDate("2026-01-05")
+	completed := domain.MustParseDate("2026-01-20")
+	g := &domain.Game{
+		ID:                      gameA,
+		Source:                  domain.SourceSteam,
+		SourceGameID:            &sourceID,
+		Title:                   "Hades",
+		NormalizedTitle:         "hades",
+		CoverURL:                &cover,
+		PlatformNames:           []string{"Steam"},
+		Status:                  domain.StatusCompleted,
+		Rating:                  &rating,
+		Tags:                    []string{"roguelike", "action"},
+		Genres:                  []string{"Action", "Roguelike"},
+		ReleaseYear:             &year,
+		StartedAt:               &started,
+		CompletedAt:             &completed,
+		ImportedPlaytimeSeconds: 3600,
+		CreatedAt:               mustTime(ts(0)),
+		UpdatedAt:               mustTime(ts(45)),
+		FieldVersions: domain.FieldVersions{
+			"title":                   stamp(devA, 1),
+			"status":                  stamp(devA, 2),
+			"rating":                  stamp(devA, 3),
+			"startedAt":               stamp(devA, 4),
+			"completedAt":             stamp(devA, 5),
+			"importedPlaytimeSeconds": stamp(devA, 6),
+		},
+	}
+	if err := g.Validate(); err != nil {
+		panic(err)
+	}
+	return g
+}
+
+func localCompletedGame() *domain.Game {
+	year := 2019
+	started := domain.MustParseDate("2026-02-01")
+	completed := domain.MustParseDate("2026-02-10")
+	g := &domain.Game{
+		ID:              gameB,
+		Source:          domain.SourceLocal,
+		SourceGameID:    nil,
+		Title:           "Outer Wilds",
+		NormalizedTitle: "outer wilds",
+		CoverURL:        nil,
+		PlatformNames:   []string{"Steam"},
+		Status:          domain.StatusCompleted,
+		Rating:          nil,
+		Tags:            []string{"adventure"},
+		Genres:          []string{"Adventure"},
+		ReleaseYear:     &year,
+		StartedAt:       &started,
+		CompletedAt:     &completed,
+		CreatedAt:       mustTime(ts(10)),
+		UpdatedAt:       mustTime(ts(10)),
+		FieldVersions: domain.FieldVersions{
+			"title":       stamp(devB, 1),
+			"status":      stamp(devB, 2),
+			"completedAt": stamp(devB, 3),
+		},
+	}
+	if err := g.Validate(); err != nil {
+		panic(err)
+	}
+	return g
+}
+
+func basicSession() *domain.PlaySession {
+	note := "第一次通关"
+	s := &domain.PlaySession{
+		ID:              sess1,
+		GameID:          gameA,
+		PlayedOn:        domain.MustParseDate("2026-01-05"),
+		DurationSeconds: 3600,
+		Note:            &note,
+		CreatedAt:       mustTime(ts(0)),
+		UpdatedAt:       mustTime(ts(0)),
+		FieldVersions: domain.FieldVersions{
+			"playedOn":        stamp(devA, 1),
+			"durationSeconds": stamp(devA, 1),
+			"note":            stamp(devA, 1),
+		},
+	}
+	if err := s.Validate(); err != nil {
+		panic(err)
+	}
+	return s
+}
+
+func timedSession() *domain.PlaySession {
+	started := mustTime("2026-01-06T19:00:00Z")
+	ended := mustTime("2026-01-06T19:30:00Z")
+	platform := "Steam"
+	s := &domain.PlaySession{
+		ID:              sess2,
+		GameID:          gameA,
+		PlayedOn:        domain.MustParseDate("2026-01-06"),
+		StartedAt:       &started,
+		EndedAt:         &ended,
+		DurationSeconds: 1800,
+		PlatformName:    &platform,
+		CreatedAt:       mustTime(ts(5)),
+		UpdatedAt:       mustTime(ts(35)),
+		FieldVersions: domain.FieldVersions{
+			"playedOn":        stamp(devA, 1),
+			"startedAt":       stamp(devA, 1),
+			"endedAt":         stamp(devA, 2),
+			"durationSeconds": stamp(devA, 2),
+			"platformName":    stamp(devA, 2),
+		},
+	}
+	if err := s.Validate(); err != nil {
+		panic(err)
+	}
+	return s
+}
+
+func scenarios() []Scenario {
+	gameCreate := map[string]any{
+		"source":                  "local",
+		"sourceGameId":            nil,
+		"title":                   "Hades",
+		"coverURL":                nil,
+		"platformNames":           []string{"Steam"},
+		"status":                  "playing",
+		"rating":                  nil,
+		"tags":                    []string{"roguelike"},
+		"genres":                  []string{"Action"},
+		"releaseYear":             2020,
+		"startedAt":               nil,
+		"completedAt":             nil,
+		"importedPlaytimeSeconds": 0,
+	}
+	session := func(id string, gameID string, date string, seconds int) map[string]any {
+		return map[string]any{
+			"gameId":          gameID,
+			"playedOn":        date,
+			"startedAt":       nil,
+			"endedAt":         nil,
+			"durationSeconds": seconds,
+			"platformName":    nil,
+			"note":            nil,
+		}
+	}
+
+	list := []Scenario{
+		{
+			Name:           "two-device-offline-sessions",
+			Description:    "两台设备离线各新增一条会话，联网后两条都保留",
+			SchemaVersion:  domain.SchemaVersion,
+			Devices:        map[string]string{"A": string(devA), "B": string(devB)},
+			DeliveryOrders: [][]int{{0, 1, 2}, {0, 2, 1}},
+			Operations: []domain.ChangeOperation{
+				makeOp(opSpec{device: devA, sequence: 1, opID: "a0000001-0000-4000-8000-000000000001", entity: domain.EntityGame, entityID: gameA, operation: domain.OpCreate, payload: gameCreate, minute: 0}),
+				makeOp(opSpec{device: devA, sequence: 2, opID: "a0000002-0000-4000-8000-000000000002", entity: domain.EntitySession, entityID: sess1, operation: domain.OpCreate, payload: session(sess1, gameA, "2026-02-01", 1800), minute: 5}),
+				makeOp(opSpec{device: devB, sequence: 1, opID: "b0000001-0000-4000-8000-000000000001", entity: domain.EntitySession, entityID: sess2, operation: domain.OpCreate, payload: session(sess2, gameA, "2026-02-02", 2400), minute: 10}),
+			},
+			Expected: map[string]any{
+				"games":         map[string]any{"total": 1, "live": 1},
+				"sessions":      map[string]any{"total": 2, "live": 2},
+				"conflictCount": 0,
+				"cursor":        map[string]any{string(devA): 2, string(devB): 1},
+			},
+		},
+		{
+			Name:          "concurrent-same-field",
+			Description:   "两台设备在同一逻辑时刻修改同一字段：deviceId 字典序大者胜出，落败值进入冲突记录",
+			SchemaVersion: domain.SchemaVersion,
+			Devices:       map[string]string{"A": string(devA), "B": string(devB)},
+			Operations: []domain.ChangeOperation{
+				makeOp(opSpec{device: devA, sequence: 1, opID: "a1000001-0000-4000-8000-000000000001", entity: domain.EntityGame, entityID: gameA, operation: domain.OpCreate, payload: gameCreate, minute: 0}),
+				makeOp(opSpec{device: devA, sequence: 2, opID: "a1000002-0000-4000-8000-000000000002", entity: domain.EntityGame, entityID: gameA, operation: domain.OpUpdate, payload: map[string]any{"title": "Hades (A)"}, minute: 20}),
+				makeOp(opSpec{device: devB, sequence: 2, opID: "b1000002-0000-4000-8000-000000000002", entity: domain.EntityGame, entityID: gameA, operation: domain.OpUpdate, payload: map[string]any{"title": "Hades (B)"}, minute: 25}),
+			},
+			DeliveryOrders: [][]int{{0, 1, 2}, {0, 2, 1}},
+			Expected: map[string]any{
+				"games":         map[string]any{"total": 1, "live": 1},
+				"conflictCount": 1,
+				"conflicts": []map[string]any{
+					{"entityId": gameA, "field": "title", "losingValue": "Hades (A)"},
+				},
+				"fields": map[string]any{
+					gameA: map[string]any{"title": "Hades (B)"},
+				},
+			},
+		},
+		{
+			Name:          "concurrent-different-fields",
+			Description:   "两台设备并发修改不同字段：两处都生效，不产生冲突",
+			SchemaVersion: domain.SchemaVersion,
+			Devices:       map[string]string{"A": string(devA), "B": string(devB)},
+			Operations: []domain.ChangeOperation{
+				makeOp(opSpec{device: devA, sequence: 1, opID: "a2000001-0000-4000-8000-000000000001", entity: domain.EntityGame, entityID: gameA, operation: domain.OpCreate, payload: gameCreate, minute: 0}),
+				makeOp(opSpec{device: devA, sequence: 2, opID: "a2000002-0000-4000-8000-000000000002", entity: domain.EntityGame, entityID: gameA, operation: domain.OpUpdate, payload: map[string]any{"title": "Hades (A)"}, minute: 20}),
+				makeOp(opSpec{device: devB, sequence: 2, opID: "b2000002-0000-4000-8000-000000000002", entity: domain.EntityGame, entityID: gameA, operation: domain.OpUpdate, payload: map[string]any{"rating": 8.5}, minute: 25}),
+			},
+			DeliveryOrders: [][]int{{0, 1, 2}, {0, 2, 1}},
+			Expected: map[string]any{
+				"games":         map[string]any{"total": 1, "live": 1},
+				"conflictCount": 0,
+				"fields": map[string]any{
+					gameA: map[string]any{"title": "Hades (A)", "rating": 8.5},
+				},
+			},
+		},
+		{
+			Name:          "delete-not-resurrected",
+			Description:   "删除后旧设备的字段更新不得复活记录，墓碑保留",
+			SchemaVersion: domain.SchemaVersion,
+			Devices:       map[string]string{"A": string(devA), "B": string(devB)},
+			Operations: []domain.ChangeOperation{
+				makeOp(opSpec{device: devA, sequence: 1, opID: "a3000001-0000-4000-8000-000000000001", entity: domain.EntityGame, entityID: gameA, operation: domain.OpCreate, payload: gameCreate, minute: 0}),
+				makeOp(opSpec{device: devB, sequence: 2, opID: "b3000002-0000-4000-8000-000000000002", entity: domain.EntityGame, entityID: gameA, operation: domain.OpUpdate, payload: map[string]any{"title": "Hades (B)"}, minute: 30}),
+				makeOp(opSpec{device: devA, sequence: 2, opID: "a3000002-0000-4000-8000-000000000002", entity: domain.EntityGame, entityID: gameA, operation: domain.OpDelete, minute: 40}),
+			},
+			DeliveryOrders: [][]int{{0, 1, 2}, {0, 2, 1}},
+			Expected: map[string]any{
+				"games":         map[string]any{"total": 1, "live": 0},
+				"conflictCount": 0,
+				"fields": map[string]any{
+					gameA: map[string]any{"title": "Hades (B)", "deleted": true},
+				},
+			},
+		},
+		{
+			Name:          "duplicate-op-id",
+			Description:   "同一 opId 重复投递不产生第二条记录",
+			SchemaVersion: domain.SchemaVersion,
+			Devices:       map[string]string{"A": string(devA)},
+			Operations: []domain.ChangeOperation{
+				makeOp(opSpec{device: devA, sequence: 1, opID: "a4000001-0000-4000-8000-000000000001", entity: domain.EntityGame, entityID: gameA, operation: domain.OpCreate, payload: gameCreate, minute: 0}),
+				makeOp(opSpec{device: devA, sequence: 1, opID: "a4000001-0000-4000-8000-000000000001", entity: domain.EntityGame, entityID: gameA, operation: domain.OpCreate, payload: gameCreate, minute: 0}),
+			},
+			Expected: map[string]any{
+				"games":         map[string]any{"total": 1, "live": 1},
+				"duplicates":    1,
+				"conflictCount": 0,
+			},
+		},
+		{
+			Name:          "restore-after-delete",
+			Description:   "删除后以更新的版本恢复：deletedAt 置空，记录重新可见",
+			SchemaVersion: domain.SchemaVersion,
+			Devices:       map[string]string{"A": string(devA)},
+			Operations: []domain.ChangeOperation{
+				makeOp(opSpec{device: devA, sequence: 1, opID: "a5000001-0000-4000-8000-000000000001", entity: domain.EntityGame, entityID: gameA, operation: domain.OpCreate, payload: gameCreate, minute: 0}),
+				makeOp(opSpec{device: devA, sequence: 2, opID: "a5000002-0000-4000-8000-000000000002", entity: domain.EntityGame, entityID: gameA, operation: domain.OpDelete, minute: 10}),
+				makeOp(opSpec{device: devA, sequence: 3, opID: "a5000003-0000-4000-8000-000000000003", entity: domain.EntityGame, entityID: gameA, operation: domain.OpUpdate, payload: map[string]any{"deletedAt": nil}, minute: 20}),
+			},
+			Expected: map[string]any{
+				"games":         map[string]any{"total": 1, "live": 1},
+				"conflictCount": 0,
+				"fields": map[string]any{
+					gameA: map[string]any{"deleted": false},
+				},
+			},
+		},
+		{
+			Name:          "delete-before-create",
+			Description:   "先收到删除、后收到创建：墓碑仍然生效，不会因创建复活",
+			SchemaVersion: domain.SchemaVersion,
+			Devices:       map[string]string{"A": string(devA), "B": string(devB)},
+			Operations: []domain.ChangeOperation{
+				makeOp(opSpec{device: devB, sequence: 1, opID: "b6000001-0000-4000-8000-000000000001", entity: domain.EntityGame, entityID: gameA, operation: domain.OpDelete, minute: 10}),
+				makeOp(opSpec{device: devA, sequence: 1, opID: "a6000001-0000-4000-8000-000000000001", entity: domain.EntityGame, entityID: gameA, operation: domain.OpCreate, payload: gameCreate, minute: 0}),
+			},
+			Expected: map[string]any{
+				"games":         map[string]any{"total": 1, "live": 0},
+				"conflictCount": 0,
+				"fields": map[string]any{
+					gameA: map[string]any{"deleted": true, "title": "Hades"},
+				},
+			},
+		},
+		{
+			Name:          "session-edit-and-delete",
+			Description:   "会话时长修改与删除同步：修改字段生效，删除用墓碑",
+			SchemaVersion: domain.SchemaVersion,
+			Devices:       map[string]string{"A": string(devA), "B": string(devB)},
+			Operations: []domain.ChangeOperation{
+				makeOp(opSpec{device: devA, sequence: 1, opID: "a7000001-0000-4000-8000-000000000001", entity: domain.EntityGame, entityID: gameA, operation: domain.OpCreate, payload: gameCreate, minute: 0}),
+				makeOp(opSpec{device: devA, sequence: 2, opID: "a7000002-0000-4000-8000-000000000002", entity: domain.EntitySession, entityID: sess1, operation: domain.OpCreate, payload: session(sess1, gameA, "2026-02-01", 1800), minute: 5}),
+				makeOp(opSpec{device: devB, sequence: 3, opID: "b7000002-0000-4000-8000-000000000002", entity: domain.EntitySession, entityID: sess1, operation: domain.OpUpdate, payload: map[string]any{"durationSeconds": 2700}, minute: 15}),
+				makeOp(opSpec{device: devA, sequence: 3, opID: "a7000003-0000-4000-8000-000000000003", entity: domain.EntitySession, entityID: sess2, operation: domain.OpCreate, payload: session(sess2, gameA, "2026-02-02", 600), minute: 20}),
+				makeOp(opSpec{device: devA, sequence: 4, opID: "a7000004-0000-4000-8000-000000000004", entity: domain.EntitySession, entityID: sess2, operation: domain.OpDelete, minute: 25}),
+			},
+			DeliveryOrders: [][]int{{0, 1, 2, 3, 4}, {0, 1, 3, 4, 2}},
+			Expected: map[string]any{
+				"games":         map[string]any{"total": 1, "live": 1},
+				"sessions":      map[string]any{"total": 2, "live": 1},
+				"conflictCount": 0,
+				"fields": map[string]any{
+					sess1: map[string]any{"durationSeconds": 2700},
+					sess2: map[string]any{"deleted": true},
+				},
+			},
+		},
+	}
+	return list
+}
+
+func statsDataset() gameDoc {
+	year2018, year2019, year2020, year2022 := 2018, 2019, 2020, 2022
+	started1 := domain.MustParseDate("2026-01-05")
+	completed1 := domain.MustParseDate("2026-01-20")
+	started5 := domain.MustParseDate("2026-02-01")
+	completed5 := domain.MustParseDate("2026-02-10")
+	rating := 9.5
+	steamID1, steamID3 := "1145360", "1245620"
+
+	games := []*domain.Game{
+		{
+			ID: gameA, Source: domain.SourceSteam, SourceGameID: &steamID1,
+			Title: "Hades", NormalizedTitle: "hades", PlatformNames: []string{"Steam"},
+			Status: domain.StatusCompleted, Rating: &rating,
+			Tags: []string{"roguelike"}, Genres: []string{"Action"},
+			ReleaseYear: &year2020, StartedAt: &started1, CompletedAt: &completed1,
+			ImportedPlaytimeSeconds: 3600,
+			CreatedAt:               mustTime("2026-01-01T00:00:00Z"), UpdatedAt: mustTime("2026-01-20T00:00:00Z"),
+			FieldVersions: domain.FieldVersions{},
+		},
+		{
+			ID: gameB, Source: domain.SourceLocal, Title: "Celeste", NormalizedTitle: "celeste",
+			PlatformNames: []string{"Steam"}, Status: domain.StatusPlaying,
+			Tags: []string{"platformer", "indie"}, Genres: []string{"Platformer"},
+			ReleaseYear: &year2018,
+			CreatedAt:   mustTime("2026-01-10T00:00:00Z"), UpdatedAt: mustTime("2026-01-12T00:00:00Z"),
+			FieldVersions: domain.FieldVersions{},
+		},
+		{
+			ID: "88888888-8888-4888-8888-888888888888", Source: domain.SourceSteam, SourceGameID: &steamID3,
+			Title: "Elden Ring", NormalizedTitle: "elden ring", PlatformNames: []string{"Steam"},
+			Status: domain.StatusBacklog, Tags: []string{"rpg"}, Genres: []string{"RPG"},
+			ReleaseYear: &year2022, ImportedPlaytimeSeconds: 7200,
+			CreatedAt: mustTime("2026-01-15T00:00:00Z"), UpdatedAt: mustTime("2026-01-15T00:00:00Z"),
+			FieldVersions: domain.FieldVersions{},
+		},
+		{
+			ID: "77777777-7777-4777-8777-777777777777", Source: domain.SourceLocal,
+			Title: "Deleted Game", NormalizedTitle: "deleted game", PlatformNames: []string{"Steam"},
+			Status:    domain.StatusDropped,
+			CreatedAt: mustTime("2026-01-01T00:00:00Z"), UpdatedAt: mustTime("2026-02-01T00:00:00Z"),
+			DeletedAt:     ptrTime(mustTime("2026-02-01T00:00:00Z")),
+			FieldVersions: domain.FieldVersions{},
+		},
+		{
+			ID: sess4, Source: domain.SourceLocal, Title: "Outer Wilds", NormalizedTitle: "outer wilds",
+			PlatformNames: []string{"Steam"}, Status: domain.StatusCompleted,
+			Tags: []string{"adventure"}, Genres: []string{"Adventure"},
+			ReleaseYear: &year2019, StartedAt: &started5, CompletedAt: &completed5,
+			CreatedAt: mustTime("2026-01-20T00:00:00Z"), UpdatedAt: mustTime("2026-02-10T00:00:00Z"),
+			FieldVersions: domain.FieldVersions{},
+		},
+	}
+	for _, g := range games {
+		g.NormalizedTitle = domain.NormalizeTitle(g.Title)
+		if err := g.Validate(); err != nil {
+			panic(fmt.Sprintf("stats game %s: %v", g.ID, err))
+		}
+	}
+
+	newSession := func(id, gameID, playedOn string, seconds int) *domain.PlaySession {
+		s := &domain.PlaySession{
+			ID: id, GameID: gameID,
+			PlayedOn:        domain.MustParseDate(playedOn),
+			DurationSeconds: int64(seconds),
+			CreatedAt:       mustTime("2026-02-01T09:00:00Z"),
+			UpdatedAt:       mustTime("2026-02-01T09:00:00Z"),
+			FieldVersions:   domain.FieldVersions{},
+		}
+		if err := s.Validate(); err != nil {
+			panic(fmt.Sprintf("stats session %s: %v", id, err))
+		}
+		return s
+	}
+
+	sessions := []*domain.PlaySession{
+		newSession(sess1, gameA, "2026-01-05", 3600),
+		newSession(sess2, gameA, "2026-01-06", 1800),
+		newSession(sess3, gameA, "2026-01-07", 1800),
+		newSession("12121212-1212-4212-8212-121212121212", gameB, "2026-01-11", 2700),
+		newSession("13131313-1313-4313-8313-131313131313", gameB, "2026-01-12", 5400),
+		newSession("14141414-1414-4414-8414-141414141414", sess4, "2026-02-01", 7200),
+		newSession("15151515-1515-4515-8515-151515151515", sess4, "2026-02-02", 3600),
+	}
+	deleted := newSession("16161616-1616-4616-8616-161616161616", gameA, "2026-01-08", 99999)
+	deleted.DeletedAt = ptrTime(mustTime("2026-02-01T10:00:00Z"))
+	sessions = append(sessions, deleted)
+	orphan := newSession("17171717-1717-4717-8717-171717171717", "00000000-0000-4000-8000-000000000000", "2026-01-09", 100)
+	sessions = append(sessions, orphan)
+
+	return gameDoc{Games: games, Sessions: sessions}
+}
+
+func statsExpected() map[string]any {
+	return map[string]any{
+		"today": "2026-02-03",
+		"summary": map[string]any{
+			"gameCount":             4,
+			"sessionCount":          7,
+			"deletedSessionCount":   1,
+			"orphanSessions":        1,
+			"totalLocalSeconds":     26100,
+			"totalImportedSeconds":  10800,
+			"totalSeconds":          36900,
+			"averageSessionSeconds": 3728,
+			"longestSessionSeconds": 7200,
+			"firstPlayedOn":         "2026-01-05",
+			"lastPlayedOn":          "2026-02-02",
+			"activeDays":            7,
+			"completedCount":        2,
+			"completionRate":        0.5,
+			"backlogCount":          1,
+			"playingCount":          1,
+		},
+		"trendDay": map[string]any{
+			"range": map[string]string{"from": "2026-01-05", "to": "2026-01-07"},
+			"points": []map[string]any{
+				{"key": "2026-01-05", "seconds": 3600, "sessions": 1, "gameCount": 1},
+				{"key": "2026-01-06", "seconds": 1800, "sessions": 1, "gameCount": 1},
+				{"key": "2026-01-07", "seconds": 1800, "sessions": 1, "gameCount": 1},
+			},
+		},
+		"trendMonth": map[string]any{
+			"range": map[string]string{"from": "2026-01-01", "to": "2026-02-28"},
+			"points": []map[string]any{
+				{"key": "2026-01", "seconds": 15300, "sessions": 5, "gameCount": 2},
+				{"key": "2026-02", "seconds": 10800, "sessions": 2, "gameCount": 1},
+			},
+		},
+		"heatmap": map[string]any{
+			"range":        map[string]string{"from": "2026-01-01", "to": "2026-01-14"},
+			"start":        "2025-12-29",
+			"end":          "2026-01-18",
+			"maxSeconds":   5400,
+			"totalSeconds": 15300,
+			"days": map[string]int{
+				"2026-01-05": 3600,
+				"2026-01-06": 1800,
+				"2026-01-07": 1800,
+				"2026-01-11": 2700,
+				"2026-01-12": 5400,
+			},
+		},
+		"streaks": map[string]any{
+			"current": 2, "currentStart": "2026-02-01",
+			"longest": 3, "longestStart": "2026-01-05", "longestEnd": "2026-01-07",
+		},
+		"ranking": []map[string]any{
+			{"gameId": gameA, "totalSeconds": 10800},
+			{"gameId": sess4, "totalSeconds": 10800},
+			{"gameId": gameB, "totalSeconds": 8100},
+			{"gameId": "88888888-8888-4888-8888-888888888888", "totalSeconds": 7200},
+		},
+		"recentlyPlayed": []string{sess4, gameB, gameA},
+		"platformRanking": []map[string]any{
+			{"platform": "Steam", "localSeconds": 26100, "importedSeconds": 10800, "totalSeconds": 36900, "sessions": 7, "games": 4},
+		},
+		"tagGroups": []map[string]any{
+			{"key": "adventure", "seconds": 10800, "gameCount": 1},
+			{"key": "roguelike", "seconds": 10800, "gameCount": 1},
+			{"key": "indie", "seconds": 8100, "gameCount": 1},
+			{"key": "platformer", "seconds": 8100, "gameCount": 1},
+			{"key": "rpg", "seconds": 7200, "gameCount": 1},
+		},
+		"genreGroups": []map[string]any{
+			{"key": "Action", "seconds": 10800},
+			{"key": "Adventure", "seconds": 10800},
+			{"key": "Platformer", "seconds": 8100},
+			{"key": "RPG", "seconds": 7200},
+		},
+		"releaseYearGroups": []map[string]any{
+			{"key": "2019", "seconds": 10800},
+			{"key": "2020", "seconds": 10800},
+			{"key": "2018", "seconds": 8100},
+			{"key": "2022", "seconds": 7200},
+		},
+		"statusDistribution": []map[string]any{
+			{"status": "backlog", "count": 1},
+			{"status": "playing", "count": 1},
+			{"status": "completed", "count": 2},
+			{"status": "paused", "count": 0},
+			{"status": "dropped", "count": 0},
+		},
+		"periodComparison": map[string]any{
+			"current":        map[string]any{"from": "2026-02-01", "to": "2026-02-28", "localSeconds": 10800, "importedSeconds": 0, "totalSeconds": 10800, "sessions": 2, "activeDays": 2, "gamesPlayed": 1, "completed": 1, "added": 0},
+			"previous":       map[string]any{"from": "2026-01-01", "to": "2026-01-31", "localSeconds": 15300, "importedSeconds": 10800, "totalSeconds": 26100, "sessions": 5, "activeDays": 5, "gamesPlayed": 2, "completed": 1, "added": 4},
+			"secondsDelta":   -15300,
+			"sessionsDelta":  -3,
+			"secondsChange":  -0.5862068965517241,
+			"sessionsChange": -0.6,
+		},
+		"backlogSeries": map[string]any{
+			"range": map[string]string{"from": "2026-01-01", "to": "2026-02-28"},
+			"points": []map[string]any{
+				{"date": "2026-01-31", "backlog": 1, "completed": 1},
+				{"date": "2026-02-28", "backlog": 1, "completed": 2},
+			},
+		},
+		"emptyState": map[string]any{"noGames": false, "noSessions": false, "onlyImported": false, "canShowDateStats": true},
+	}
+}
+
+func ptrTime(t time.Time) *time.Time { return &t }
