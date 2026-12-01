@@ -231,3 +231,85 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/
 | `422 schema_unsupported` | 客户端比服务端新 | 升级服务端，或使用匹配版本的客户端 |
 | `database is locked` | 多个进程共用同一文件 | 只运行一个服务实例，或用 WAL + `busy_timeout`（默认已开） |
 | schema 版本不匹配 | 用旧二进制打开新数据库 | 升级二进制；不要尝试手动改 `user_version` |
+
+## 12. S3 / WebDAV 同步目标
+
+三种后端**并列可选**，客户端设置页只能同时启用一个：`自部署服务`、`S3 兼容存储`、`WebDAV`。
+文件后端不运行 Veyora 服务，数据直接落在用户自己的存储里，靠客户端口令做端到端加密。
+
+### 12.1 远端布局
+
+```text
+<prefix>/
+  manifest.v1.enc                     索引：设备、变更块、快照、checksum（唯一可变对象）
+  changes/<device-id>/<start>-<end>.json.enc   只增不改的变更块
+  snapshots/<snapshot-id>.json.enc             物化快照（新设备首同步用）
+```
+
+所有对象都是二进制密文；对象路径参与 GCM 的 AAD，搬动或改名会导致解密失败。
+格式与规范化规则见 `/contracts/sync/sync-v1-file-format.md`。
+
+### 12.2 S3 配置
+
+| 字段 | 说明 |
+| --- | --- |
+| Endpoint | `https://s3.us-east-1.amazonaws.com`、`https://<account>.r2.cloudflarestorage.com`、`https://minio.local:9000` |
+| Bucket | 已存在的桶；客户端不会创建桶 |
+| Region | 参与 SigV4；为空时默认 `us-east-1` |
+| Prefix | 桶内前缀，默认 `veyora-sync` |
+| Access Key ID / Secret | 只保存在本机安全存储；Secret 不会出现在日志或同步对象里 |
+| 路径风格 | AWS 域名默认虚拟主机风格，其它兼容存储默认路径风格；可手动覆盖 |
+
+需要的权限只有 `GetObject` / `PutObject` / `HeadObject`（以及 `ListBucket` 可选）。
+客户端使用 `If-Match` / `If-None-Match` 做条件写入；桶若开启了对象锁或版本控制，
+旧的 manifest 版本仍然可以读取，但客户端只会写入最新 revision。
+
+### 12.3 WebDAV 配置
+
+| 字段 | 说明 |
+| --- | --- |
+| 目录地址 | 已存在的集合，例如 `https://dav.example.com/remote.php/dav/files/me/Veyora` |
+| 子目录 | 在集合内创建的前缀，默认 `veyora-sync` |
+| 用户名 / 密码 | HTTP Basic；建议使用应用专用密码 |
+
+服务器需要支持 `PUT`、`GET`、`HEAD` 和 `ETag`。不支持 `HEAD` 的服务器会自动回退到 `GET`；
+忽略条件头的服务器由“写入后回读 revision”兜底，冲突会重试而不是覆盖。
+
+### 12.4 同步口令
+
+- 仅 S3 / WebDAV 需要；至少 8 个字符。
+- 口令只保存在本机安全存储（macOS Keychain / HarmonyOS Asset Store），**不上传、不写入同步对象、不随数据同步**。
+- 新设备必须重新输入同一个口令才能读取已有数据。
+- **忘记口令无法恢复远端数据**：客户端不会上传任何可用于找回的校验值；本地数据不受影响，
+  可以重新导出一个新的加密目标。
+- 口令错误时远端对象解密失败（`decryption_failed`），本地数据、游标和操作日志保持不变。
+
+### 12.5 切换后端
+
+切换是显式操作，界面必须先用确认页列出：
+
+- 当前待上传操作数（会推送到新后端）；
+- 本地游戏数量（不会被删除）；
+- 新后端已有数据会被拉取并与本地库合并。
+
+确认后客户端清空游标与“设备已注册”标记、保留本地库与操作日志，然后连接新后端。
+取消、口令错误、目标不可达都不会改变当前配置。切换规则见
+`contracts/sync/sync-v1-file-format.md` §11。
+
+### 12.6 故障排查（文件后端）
+
+| 现象 | 原因 | 处理 |
+| --- | --- | --- |
+| `decryption_failed` | 口令错误、对象被篡改或 AAD 不匹配 | 重新输入口令；确认对象没有被改名/移动 |
+| `integrity_failed` | 下载内容与 manifest 的 sha256 不符 | 重试一次；仍失败检查存储是否截断上传 |
+| `precondition_failed` | 多设备同时写 manifest，重试耗尽 | 稍后手动同步；确认没有两个客户端共用同一设备 ID |
+| `schema_unsupported` | 远端格式版本高于客户端 | 升级客户端；不要手动改 `manifest.v1.enc` |
+| `unauthorized` | S3 签名错误或 WebDAV 凭据被拒 | 检查 Access Key / 应用密码与系统时间 |
+| `offline` | DNS、TLS、超时 | 网络恢复后自动重试，本地编辑不受影响 |
+| 首同步很慢 | 每个对象独立 PBKDF2（600k 次） | 正常现象；快照会随块增长生成，之后首同步显著变快 |
+
+### 12.7 备份
+
+- S3：开启桶版本控制即可保留历史对象；恢复时复制回同一前缀。
+- WebDAV：直接备份整个前缀目录。
+- 备份是密文，仍然需要同步口令才能读取；请把口令与备份分开保存。
