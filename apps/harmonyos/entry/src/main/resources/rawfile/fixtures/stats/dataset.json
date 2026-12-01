@@ -1,0 +1,269 @@
+{
+  "games": [
+    {
+      "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "source": "steam",
+      "sourceGameId": "1145360",
+      "title": "Hades",
+      "normalizedTitle": "hades",
+      "coverURL": null,
+      "platformNames": [
+        "Steam"
+      ],
+      "status": "completed",
+      "rating": 9.5,
+      "tags": [
+        "roguelike"
+      ],
+      "genres": [
+        "Action"
+      ],
+      "releaseYear": 2020,
+      "startedAt": "2026-01-05",
+      "completedAt": "2026-01-20",
+      "notes": null,
+      "importedPlaytimeSeconds": 3600,
+      "createdAt": "2026-01-01T00:00:00Z",
+      "updatedAt": "2026-01-20T00:00:00Z",
+      "deletedAt": null,
+      "fieldVersions": {}
+    },
+    {
+      "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "source": "local",
+      "sourceGameId": null,
+      "title": "Celeste",
+      "normalizedTitle": "celeste",
+      "coverURL": null,
+      "platformNames": [
+        "Steam"
+      ],
+      "status": "playing",
+      "rating": null,
+      "tags": [
+        "platformer",
+        "indie"
+      ],
+      "genres": [
+        "Platformer"
+      ],
+      "releaseYear": 2018,
+      "startedAt": null,
+      "completedAt": null,
+      "notes": null,
+      "importedPlaytimeSeconds": 0,
+      "createdAt": "2026-01-10T00:00:00Z",
+      "updatedAt": "2026-01-12T00:00:00Z",
+      "deletedAt": null,
+      "fieldVersions": {}
+    },
+    {
+      "id": "88888888-8888-4888-8888-888888888888",
+      "source": "steam",
+      "sourceGameId": "1245620",
+      "title": "Elden Ring",
+      "normalizedTitle": "elden ring",
+      "coverURL": null,
+      "platformNames": [
+        "Steam"
+      ],
+      "status": "backlog",
+      "rating": null,
+      "tags": [
+        "rpg"
+      ],
+      "genres": [
+        "RPG"
+      ],
+      "releaseYear": 2022,
+      "startedAt": null,
+      "completedAt": null,
+      "notes": null,
+      "importedPlaytimeSeconds": 7200,
+      "createdAt": "2026-01-15T00:00:00Z",
+      "updatedAt": "2026-01-15T00:00:00Z",
+      "deletedAt": null,
+      "fieldVersions": {}
+    },
+    {
+      "id": "77777777-7777-4777-8777-777777777777",
+      "source": "local",
+      "sourceGameId": null,
+      "title": "Deleted Game",
+      "normalizedTitle": "deleted game",
+      "coverURL": null,
+      "platformNames": [
+        "Steam"
+      ],
+      "status": "dropped",
+      "rating": null,
+      "tags": [],
+      "genres": [],
+      "releaseYear": null,
+      "startedAt": null,
+      "completedAt": null,
+      "notes": null,
+      "importedPlaytimeSeconds": 0,
+      "createdAt": "2026-01-01T00:00:00Z",
+      "updatedAt": "2026-02-01T00:00:00Z",
+      "deletedAt": "2026-02-01T00:00:00Z",
+      "fieldVersions": {}
+    },
+    {
+      "id": "99999999-9999-4999-8999-999999999999",
+      "source": "local",
+      "sourceGameId": null,
+      "title": "Outer Wilds",
+      "normalizedTitle": "outer wilds",
+      "coverURL": null,
+      "platformNames": [
+        "Steam"
+      ],
+      "status": "completed",
+      "rating": null,
+      "tags": [
+        "adventure"
+      ],
+      "genres": [
+        "Adventure"
+      ],
+      "releaseYear": 2019,
+      "startedAt": "2026-02-01",
+      "completedAt": "2026-02-10",
+      "notes": null,
+      "importedPlaytimeSeconds": 0,
+      "createdAt": "2026-01-20T00:00:00Z",
+      "updatedAt": "2026-02-10T00:00:00Z",
+      "deletedAt": null,
+      "fieldVersions": {}
+    }
+  ],
+  "sessions": [
+    {
+      "id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "gameId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "playedOn": "2026-01-05",
+      "startedAt": null,
+      "endedAt": null,
+      "durationSeconds": 3600,
+      "platformName": null,
+      "note": null,
+      "createdAt": "2026-02-01T09:00:00Z",
+      "updatedAt": "2026-02-01T09:00:00Z",
+      "deletedAt": null,
+      "fieldVersions": {}
+    },
+    {
+      "id": "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+      "gameId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "playedOn": "2026-01-06",
+      "startedAt": null,
+      "endedAt": null,
+      "durationSeconds": 1800,
+      "platformName": null,
+      "note": null,
+      "createdAt": "2026-02-01T09:00:00Z",
+      "updatedAt": "2026-02-01T09:00:00Z",
+      "deletedAt": null,
+      "fieldVersions": {}
+    },
+    {
+      "id": "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+      "gameId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "playedOn": "2026-01-07",
+      "startedAt": null,
+      "endedAt": null,
+      "durationSeconds": 1800,
+      "platformName": null,
+      "note": null,
+      "createdAt": "2026-02-01T09:00:00Z",
+      "updatedAt": "2026-02-01T09:00:00Z",
+      "deletedAt": null,
+      "fieldVersions": {}
+    },
+    {
+      "id": "12121212-1212-4212-8212-121212121212",
+      "gameId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "playedOn": "2026-01-11",
+      "startedAt": null,
+      "endedAt": null,
+      "durationSeconds": 2700,
+      "platformName": null,
+      "note": null,
+      "createdAt": "2026-02-01T09:00:00Z",
+      "updatedAt": "2026-02-01T09:00:00Z",
+      "deletedAt": null,
+      "fieldVersions": {}
+    },
+    {
+      "id": "13131313-1313-4313-8313-131313131313",
+      "gameId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "playedOn": "2026-01-12",
+      "startedAt": null,
+      "endedAt": null,
+      "durationSeconds": 5400,
+      "platformName": null,
+      "note": null,
+      "createdAt": "2026-02-01T09:00:00Z",
+      "updatedAt": "2026-02-01T09:00:00Z",
+      "deletedAt": null,
+      "fieldVersions": {}
+    },
+    {
+      "id": "14141414-1414-4414-8414-141414141414",
+      "gameId": "99999999-9999-4999-8999-999999999999",
+      "playedOn": "2026-02-01",
+      "startedAt": null,
+      "endedAt": null,
+      "durationSeconds": 7200,
+      "platformName": null,
+      "note": null,
+      "createdAt": "2026-02-01T09:00:00Z",
+      "updatedAt": "2026-02-01T09:00:00Z",
+      "deletedAt": null,
+      "fieldVersions": {}
+    },
+    {
+      "id": "15151515-1515-4515-8515-151515151515",
+      "gameId": "99999999-9999-4999-8999-999999999999",
+      "playedOn": "2026-02-02",
+      "startedAt": null,
+      "endedAt": null,
+      "durationSeconds": 3600,
+      "platformName": null,
+      "note": null,
+      "createdAt": "2026-02-01T09:00:00Z",
+      "updatedAt": "2026-02-01T09:00:00Z",
+      "deletedAt": null,
+      "fieldVersions": {}
+    },
+    {
+      "id": "16161616-1616-4616-8616-161616161616",
+      "gameId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "playedOn": "2026-01-08",
+      "startedAt": null,
+      "endedAt": null,
+      "durationSeconds": 99999,
+      "platformName": null,
+      "note": null,
+      "createdAt": "2026-02-01T09:00:00Z",
+      "updatedAt": "2026-02-01T09:00:00Z",
+      "deletedAt": "2026-02-01T10:00:00Z",
+      "fieldVersions": {}
+    },
+    {
+      "id": "17171717-1717-4717-8717-171717171717",
+      "gameId": "00000000-0000-4000-8000-000000000000",
+      "playedOn": "2026-01-09",
+      "startedAt": null,
+      "endedAt": null,
+      "durationSeconds": 100,
+      "platformName": null,
+      "note": null,
+      "createdAt": "2026-02-01T09:00:00Z",
+      "updatedAt": "2026-02-01T09:00:00Z",
+      "deletedAt": null,
+      "fieldVersions": {}
+    }
+  ]
+}

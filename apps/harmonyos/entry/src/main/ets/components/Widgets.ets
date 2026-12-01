@@ -1,0 +1,236 @@
+import { Game } from '../domain/Models';
+import { statusLabel } from '../domain/Models';
+import { formatCompactPlaytime, formatRating } from '../domain/Time';
+import { statusColor, statusBackground, coverColors, TEXT_SECONDARY, TEXT_TERTIARY, ACCENT } from '../common/Theme';
+
+@Component
+export struct StatusTag {
+  @Prop status: string = 'backlog';
+  @Prop compact: boolean = false;
+
+  build() {
+    Text(statusLabel(this.status))
+      .fontSize(this.compact ? 10 : 11)
+      .fontWeight(FontWeight.Medium)
+      .fontColor(statusColor(this.status))
+      .backgroundColor(statusBackground(this.status))
+      .borderRadius(this.compact ? 8 : 10)
+      .padding({
+        left: this.compact ? 6 : 8,
+        right: this.compact ? 6 : 8,
+        top: this.compact ? 2 : 3,
+        bottom: this.compact ? 2 : 3
+      })
+  }
+}
+
+@Component
+export struct StarRow {
+  @Prop rating: number | null = null;
+  @Prop starSize: number = 12;
+
+  build() {
+    Row({ space: 1 }) {
+      ForEach([0, 1, 2, 3, 4], (index: number) => {
+        Text(this.starFor(index))
+          .fontSize(this.starSize)
+          .fontColor('#F2A43A')
+      })
+    }
+  }
+
+  private starFor(index: number): string {
+    if (this.rating === null) {
+      return '☆';
+    }
+    const stars: number = this.rating / 2;
+    if (stars >= index + 1) {
+      return '★';
+    }
+    if (stars >= index + 0.5) {
+      return '⯪';
+    }
+    return '☆';
+  }
+}
+
+@Component
+export struct CoverImage {
+  @Prop title: string = '';
+  @Prop url: string | null = null;
+  @Prop coverWidth: number = 44;
+  @Prop coverHeight: number = 58;
+  @Prop radius: number = 8;
+
+  build() {
+    Stack() {
+      Text(this.initials())
+        .fontSize(this.coverWidth * 0.34)
+        .fontWeight(FontWeight.Bold)
+        .fontColor('#FFFFFF')
+      if (this.url !== null && this.url.length > 0) {
+        Image(this.url)
+          .width('100%')
+          .height('100%')
+          .objectFit(ImageFit.Cover)
+          .borderRadius(this.radius)
+      }
+    }
+    .width(this.coverWidth)
+    .height(this.coverHeight)
+    .borderRadius(this.radius)
+    .clip(true)
+    .linearGradient({
+      angle: 135,
+      colors: coverColors(this.title)
+    })
+  }
+
+  private initials(): string {
+    const words: string[] = this.title.trim().split(' ');
+    let result: string = '';
+    for (let i = 0; i < words.length && result.length < 2; i++) {
+      if (words[i].length > 0) {
+        result += words[i].charAt(0).toUpperCase();
+      }
+    }
+    return result.length === 0 ? '?' : result;
+  }
+}
+
+@Component
+export struct GameRowView {
+  @Prop game: Game;
+  @Prop totalSeconds: number = 0;
+  @Prop lastPlayed: string = '';
+
+  build() {
+    Row({ space: 12 }) {
+      CoverImage({ title: this.game.title, url: this.game.coverURL, coverWidth: 46, coverHeight: 60 })
+
+      Column({ space: 4 }) {
+        Text(this.game.title)
+          .fontSize(15)
+          .fontWeight(FontWeight.Medium)
+          .fontColor('#1C1B22')
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+        Row({ space: 6 }) {
+          StatusTag({ status: this.game.status, compact: true })
+          if (this.game.platformNames.length > 0) {
+            Text(this.game.platformNames.join(' · '))
+              .fontSize(11)
+              .fontColor(TEXT_TERTIARY)
+              .maxLines(1)
+          }
+        }
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+
+      Column({ space: 5 }) {
+        Text(formatCompactPlaytime(this.totalSeconds))
+          .fontSize(12)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(TEXT_SECONDARY)
+        StarRow({ rating: this.game.rating, starSize: 10 })
+        if (this.lastPlayed.length > 0) {
+          Text(this.lastPlayed)
+            .fontSize(10)
+            .fontColor(TEXT_TERTIARY)
+        }
+      }
+      .alignItems(HorizontalAlign.End)
+    }
+    .width('100%')
+    .padding({ left: 14, right: 14, top: 10, bottom: 10 })
+    .backgroundColor('#FFFFFF')
+    .borderRadius(14)
+  }
+}
+
+@Component
+export struct StatTile {
+  @Prop label: string = '';
+  @Prop value: string = '';
+
+  build() {
+    Column({ space: 5 }) {
+      Text(this.label)
+        .fontSize(10)
+        .fontColor(TEXT_TERTIARY)
+      Text(this.value)
+        .fontSize(16)
+        .fontWeight(FontWeight.Bold)
+        .fontColor('#1C1B22')
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+    }
+    .alignItems(HorizontalAlign.Start)
+    .layoutWeight(1)
+    .padding(14)
+    .backgroundColor('#FFFFFF')
+    .borderRadius(14)
+  }
+}
+
+@Component
+export struct SectionCard {
+  @Prop title: string = '';
+  @BuilderParam content: () => void;
+
+  build() {
+    Column({ space: 12 }) {
+      if (this.title.length > 0) {
+        Text(this.title.toUpperCase())
+          .fontSize(11)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(TEXT_TERTIARY)
+          .letterSpacing(1)
+      }
+      this.content()
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+    .padding(16)
+    .backgroundColor('#FFFFFF')
+    .borderRadius(16)
+  }
+}
+
+@Component
+export struct EmptyHint {
+  @Prop title: string = '';
+  @Prop detail: string = '';
+  @Prop actionLabel: string = '';
+  onAction: () => void = () => {};
+
+  build() {
+    Column({ space: 10 }) {
+      Text(this.title)
+        .fontSize(16)
+        .fontWeight(FontWeight.Medium)
+        .fontColor('#1C1B22')
+      Text(this.detail)
+        .fontSize(12)
+        .fontColor(TEXT_SECONDARY)
+        .textAlign(TextAlign.Center)
+      if (this.actionLabel.length > 0) {
+        Button(this.actionLabel)
+          .fontSize(13)
+          .backgroundColor(ACCENT)
+          .fontColor('#FFFFFF')
+          .height(36)
+          .borderRadius(18)
+          .onClick(() => this.onAction())
+      }
+    }
+    .width('100%')
+    .padding({ left: 32, right: 32, top: 48, bottom: 48 })
+    .alignItems(HorizontalAlign.Center)
+  }
+}
+
+export function ratingText(rating: number | null): string {
+  return formatRating(rating);
+}

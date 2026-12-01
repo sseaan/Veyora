@@ -1,0 +1,27 @@
+{
+  "id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+  "gameId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  "playedOn": "2026-01-05",
+  "startedAt": null,
+  "endedAt": null,
+  "durationSeconds": 3600,
+  "platformName": null,
+  "note": "第一次通关",
+  "createdAt": "2026-02-01T09:00:00Z",
+  "updatedAt": "2026-02-01T09:00:00Z",
+  "deletedAt": null,
+  "fieldVersions": {
+    "durationSeconds": {
+      "deviceId": "11111111-1111-4111-8111-111111111111",
+      "counter": 1
+    },
+    "note": {
+      "deviceId": "11111111-1111-4111-8111-111111111111",
+      "counter": 1
+    },
+    "playedOn": {
+      "deviceId": "11111111-1111-4111-8111-111111111111",
+      "counter": 1
+    }
+  }
+}

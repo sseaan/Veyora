@@ -1,0 +1,188 @@
+{
+  "name": "duplicate-op-id",
+  "description": "同一 opId 重复投递不产生第二条记录",
+  "schemaVersion": 1,
+  "devices": {
+    "A": "11111111-1111-4111-8111-111111111111"
+  },
+  "operations": [
+    {
+      "opId": "a4000001-0000-4000-8000-000000000001",
+      "deviceId": "11111111-1111-4111-8111-111111111111",
+      "sequence": 1,
+      "entityType": "game",
+      "entityId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "operation": "create",
+      "payload": {
+        "completedAt": null,
+        "coverURL": null,
+        "genres": [
+          "Action"
+        ],
+        "importedPlaytimeSeconds": 0,
+        "platformNames": [
+          "Steam"
+        ],
+        "rating": null,
+        "releaseYear": 2020,
+        "source": "local",
+        "sourceGameId": null,
+        "startedAt": null,
+        "status": "playing",
+        "tags": [
+          "roguelike"
+        ],
+        "title": "Hades"
+      },
+      "fieldVersions": {
+        "completedAt": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "coverURL": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "genres": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "importedPlaytimeSeconds": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "platformNames": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "rating": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "releaseYear": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "source": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "sourceGameId": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "startedAt": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "status": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "tags": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "title": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        }
+      },
+      "createdAt": "2026-02-01T09:00:00Z",
+      "schemaVersion": 1
+    },
+    {
+      "opId": "a4000001-0000-4000-8000-000000000001",
+      "deviceId": "11111111-1111-4111-8111-111111111111",
+      "sequence": 1,
+      "entityType": "game",
+      "entityId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "operation": "create",
+      "payload": {
+        "completedAt": null,
+        "coverURL": null,
+        "genres": [
+          "Action"
+        ],
+        "importedPlaytimeSeconds": 0,
+        "platformNames": [
+          "Steam"
+        ],
+        "rating": null,
+        "releaseYear": 2020,
+        "source": "local",
+        "sourceGameId": null,
+        "startedAt": null,
+        "status": "playing",
+        "tags": [
+          "roguelike"
+        ],
+        "title": "Hades"
+      },
+      "fieldVersions": {
+        "completedAt": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "coverURL": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "genres": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "importedPlaytimeSeconds": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "platformNames": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "rating": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "releaseYear": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "source": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "sourceGameId": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "startedAt": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "status": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "tags": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "title": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        }
+      },
+      "createdAt": "2026-02-01T09:00:00Z",
+      "schemaVersion": 1
+    }
+  ],
+  "expected": {
+    "conflictCount": 0,
+    "duplicates": 1,
+    "games": {
+      "live": 1,
+      "total": 1
+    }
+  }
+}
