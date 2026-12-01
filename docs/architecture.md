@@ -57,9 +57,28 @@ apps/macos (Swift/SwiftUI)      apps/harmonyos (ArkTS/ArkUI)
 | --- | --- |
 | 1 协议与领域模型 | 完成 |
 | 2 Go 自部署服务 | 完成 |
-| 3 macOS 客户端 | 未开始 |
+| 3 macOS 客户端 | 完成 |
 | 4 HarmonyOS 客户端 | 未开始 |
 | 5 S3/WebDAV 与加密 | 未开始 |
 | 6 Steam 导入 | 未开始 |
 | 7 统计与跨端体验 | 未开始 |
 | 8 稳定性与发布 | 未开始 |
+
+## macOS 客户端分层
+
+```text
+apps/macos/Sources/VeyoraCore          （可单测，无 SwiftUI 依赖）
+  Domain/   模型、CivilDate、校验、字段级合并（与 internal/domain 对齐）
+  Store/    SQLite、版本化迁移、操作日志、冲突
+  Sync/     SyncTransport / HTTPTransport / SyncEngine
+  Security/ Keychain 凭据存储
+  Stats/    与 internal/stats 对齐的统计实现
+apps/macos/Sources/VeyoraApp           SwiftUI 界面
+```
+
+写入路径与契约一致：一次编辑 = 一个 SQLite 事务（业务行 + `change_operations` 行），
+读取不经过网络；同步引擎按 `opId` 幂等推送、按向量游标拉取、每批提交后推进游标。
+未知字段保存在 `games.extra_fields` / `play_sessions.extra_fields`，升级不丢数据。
+
+测试：`swift test` 会读取 `/tests/fixtures` 的同一批 JSON，验证合并、统计与迁移行为；
+`LiveServerTests` 在提供 `VEYORA_TEST_SERVER_URL` / `VEYORA_TEST_SERVER_TOKEN` 时对真实 Go 服务做协议往返。
