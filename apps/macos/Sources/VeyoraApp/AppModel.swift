@@ -73,6 +73,8 @@ final class AppModel: ObservableObject {
     let store: VeyoraStore
     let credentials: CredentialStore
     let sync: SyncEngine
+    let steamImport: SteamImportService
+    let artwork: ArtworkService
     let initializationError: String?
 
     // MARK: - Published state
@@ -94,6 +96,13 @@ final class AppModel: ObservableObject {
     @Published var banner: Banner?
     @Published var selectedGameID: String?
 
+    // Steam import + artwork
+    @Published var steamPreview: SteamImportPreview?
+    @Published var steamError: String?
+    @Published var steamBusy = false
+    @Published var metadataBusyGameID: String?
+    @Published var metadataMessages: [String: String] = [:]
+
     // MARK: - Init
 
     init() {
@@ -112,6 +121,8 @@ final class AppModel: ObservableObject {
         let credentials = KeychainCredentialStore()
         self.credentials = credentials
         self.sync = SyncEngine(store: store, credentials: credentials)
+        self.steamImport = SteamImportService(store: store)
+        self.artwork = ArtworkService(store: store)
         self.showOnboarding = store.setting("onboarding.completed") != "1"
 
         sync.onRemoteChanges = { [weak self] in self?.reload() }
@@ -314,6 +325,125 @@ final class AppModel: ObservableObject {
             banner = Banner(message: "已断开同步，本地数据保留", isError: false)
         } catch {
             banner = Banner(message: error.localizedDescription)
+        }
+    }
+
+    // MARK: - Steam import
+
+    var steamID: String { store.setting("steam.steamID") ?? "" }
+    var hasSteamAPIKey: Bool { credentials.read(CredentialKeys.steamAPIKey) != nil }
+    var hasSGDBAPIKey: Bool { credentials.read(CredentialKeys.steamGridDBAPIKey) != nil }
+
+    var lastSteamReport: SteamImportReport? {
+        guard let text = store.setting("steam.lastReport"),
+              let data = text.data(using: .utf8)
+        else { return nil }
+        return try? VeyoraJSON.decoder().decode(SteamImportReport.self, from: data)
+    }
+
+    func prepareSteamPreview(steamID: String, apiKey: String) async {
+        steamError = nil
+        steamBusy = true
+        defer { steamBusy = false }
+        do {
+            let trimmedID = steamID.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard SteamClient.isValidSteamID(trimmedID) else { throw SteamError.invalidSteamID }
+            var key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+            if key.isEmpty {
+                guard let stored = credentials.read(CredentialKeys.steamAPIKey) else {
+                    throw SteamError.invalidKeyFormat
+                }
+                key = stored
+            }
+            guard SteamClient.isValidAPIKey(key) else { throw SteamError.invalidKeyFormat }
+
+            let preview = try await steamImport.preview(steamID: trimmedID, apiKey: key)
+            try credentials.save(key, for: CredentialKeys.steamAPIKey)
+            try store.setSetting("steam.steamID", trimmedID)
+            steamPreview = preview
+        } catch {
+            steamError = error.localizedDescription
+        }
+    }
+
+    /// Applies a preview and returns the report; the sheet shows it in place.
+    func applySteamImport(_ preview: SteamImportPreview) throws -> SteamImportReport {
+        let report = try steamImport.apply(preview)
+        reload()
+        sync.requestSync(debounce: .zero)
+        return report
+    }
+
+    func clearSteamCredentials() {
+        credentials.delete(CredentialKeys.steamAPIKey)
+        try? store.setSetting("steam.steamID", nil)
+        steamPreview = nil
+        steamError = nil
+    }
+
+    func saveSGDBKey(_ key: String) throws {
+        let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard SteamGridDBClient.isValidKey(trimmed) else {
+            throw TransportError.invalidConfiguration("请填写 SteamGridDB API Key")
+        }
+        try credentials.save(trimmed, for: CredentialKeys.steamGridDBAPIKey)
+    }
+
+    func clearSGDBKey() {
+        credentials.delete(CredentialKeys.steamGridDBAPIKey)
+    }
+
+    func loadArtwork(steamAppID: String, kind: SGDBKind, force: Bool = false) async throws -> [SGDBImage] {
+        guard let key = credentials.read(CredentialKeys.steamGridDBAPIKey) else {
+            throw TransportError.invalidConfiguration("请先在设置中填写 SteamGridDB API Key")
+        }
+        return try await SteamGridDBClient(apiKey: key).images(
+            steamAppID: steamAppID,
+            kind: kind,
+            forceRefresh: force
+        )
+    }
+
+    func selectArtwork(gameID: String, kind: SGDBKind, image: SGDBImage) {
+        do {
+            try artwork.apply(gameID: gameID, kind: kind, image: image)
+            reload()
+            sync.requestSync()
+        } catch {
+            banner = Banner(message: error.localizedDescription)
+        }
+    }
+
+    func resetArtwork(gameID: String) {
+        do {
+            try artwork.reset(gameID: gameID)
+            reload()
+            sync.requestSync()
+        } catch {
+            banner = Banner(message: error.localizedDescription)
+        }
+    }
+
+    func steamMetadataFetchedAt(gameID: String) -> Date? {
+        try? store.steamMetadataFetchedAt(gameID: gameID)
+    }
+
+    /// Fetches Steam store metadata on demand; the service enforces the 7-day
+    /// cache unless `force` is set.
+    func refreshSteamMetadata(gameID: String, force: Bool = false) async {
+        guard let game = game(id: gameID), game.source == .steam, game.deletedAt == nil else { return }
+        guard let key = credentials.read(CredentialKeys.steamAPIKey) else { return }
+        metadataBusyGameID = gameID
+        metadataMessages[gameID] = nil
+        defer { metadataBusyGameID = nil }
+        do {
+            let details = try await steamImport.refreshMetadata(gameID: gameID, apiKey: key, force: force)
+            if details != nil {
+                reload()
+                metadataMessages[gameID] = "元数据已更新"
+            }
+        } catch {
+            metadataMessages[gameID] = error.localizedDescription
         }
     }
 

@@ -34,6 +34,14 @@ public enum ArtworkURL {
 }
 
 public extension Game {
-    var portraitCoverURL: String? { ArtworkURL.portrait(from: coverURL) }
-    var heroCoverURL: String? { ArtworkURL.hero(from: coverURL) }
+    /// A user-selected cover wins over the artwork supplied by the importer.
+    var portraitCoverURL: String? {
+        if let coverArtURL, !coverArtURL.isEmpty { return coverArtURL }
+        return ArtworkURL.portrait(from: coverURL)
+    }
+
+    var heroCoverURL: String? {
+        if let heroArtURL, !heroArtURL.isEmpty { return heroArtURL }
+        return ArtworkURL.hero(from: coverURL)
+    }
 }

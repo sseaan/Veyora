@@ -53,7 +53,7 @@ struct SessionEditorView: View {
                     } else if let game = model.game(id: gameID) {
                         LabeledContent("游戏") {
                             HStack(spacing: 6) {
-                                CoverView(title: game.title, url: game.coverURL, cornerRadius: 4)
+                                CoverView(title: game.title, url: game.portraitCoverURL, cornerRadius: 4)
                                     .frame(width: 22, height: 29)
                                 Text(game.title)
                             }

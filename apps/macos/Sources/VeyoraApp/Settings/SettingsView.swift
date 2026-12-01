@@ -24,6 +24,10 @@ struct SettingsView: View {
     @State private var switchAccepted = false
 
     @State private var deviceName = ""
+    @State private var steamID = ""
+    @State private var steamKey = ""
+    @State private var sgdbKey = ""
+    @State private var showLastReport = false
     @State private var connecting = false
     @State private var syncError: String?
     @State private var loaded = false
@@ -42,6 +46,9 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .navigationTitle("设置")
         .onAppear(perform: load)
+        .sheet(isPresented: previewBinding) {
+            SteamImportSheet()
+        }
     }
 
     // MARK: - Sync
@@ -382,17 +389,109 @@ struct SettingsView: View {
 
     private var steamSection: some View {
         Section {
-            LabeledContent("Steam 导入") {
-                Text("阶段 6 提供")
-                    .foregroundStyle(.secondary)
+            TextField("SteamID64", text: $steamID, prompt: Text("7656119…（17 位数字）"))
+                .textFieldStyle(.roundedBorder)
+            SecureField(
+                "Steam Web API Key",
+                text: $steamKey,
+                prompt: Text(model.hasSteamAPIKey ? "已保存在钥匙串（留空则沿用）" : "32 位十六进制")
+            )
+            .textFieldStyle(.roundedBorder)
+
+            HStack {
+                Button(model.steamBusy ? "读取中…" : "验证并预览") {
+                    Task {
+                        await model.prepareSteamPreview(steamID: steamID, apiKey: steamKey)
+                        steamKey = ""
+                    }
+                }
+                .disabled(model.steamBusy || steamID.trimmingCharacters(in: .whitespaces).isEmpty)
+                .buttonStyle(.borderedProminent)
+
+                if model.hasSteamAPIKey {
+                    Button("清除 Steam 凭据") {
+                        model.clearSteamCredentials()
+                        steamID = ""
+                        steamKey = ""
+                    }
+                }
+                Spacer()
+                if let report = model.lastSteamReport {
+                    Button("上次导入报告") { showLastReport.toggle() }
+                        .controlSize(.small)
+                }
             }
-            Text("SteamID 与 Web API Key 将只保存在本机钥匙串；导入的累计时长会与手动会话分开统计。")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+
+            if let error = model.steamError {
+                Text(error)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
+            if showLastReport, let report = model.lastSteamReport {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(report.summary)
+                        .font(.caption.weight(.medium))
+                    if !report.skipped.isEmpty {
+                        Text("跳过：\(report.skipped.map { "\($0.title ?? $0.appId)（\($0.reason)）" }.joined(separator: "、"))")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                    if !report.failed.isEmpty {
+                        Text("失败：\(report.failed.map { "\($0.title ?? $0.appId)（\($0.reason)）" }.joined(separator: "、"))")
+                            .font(.caption2)
+                            .foregroundStyle(.red)
+                    }
+                }
+            }
+
+            Divider()
+
+            HStack {
+                Text("SteamGridDB 艺术图（可选）")
+                    .font(.callout.weight(.medium))
+                Spacer()
+                if model.hasSGDBAPIKey {
+                    Button("清除 Key") { model.clearSGDBKey() }
+                        .controlSize(.small)
+                }
+            }
+            SecureField(
+                "SteamGridDB API Key",
+                text: $sgdbKey,
+                prompt: Text(model.hasSGDBAPIKey ? "已保存在钥匙串" : "可选；用于更换封面/横幅")
+            )
+            .textFieldStyle(.roundedBorder)
+            HStack {
+                Button("保存 Key") {
+                    do {
+                        try model.saveSGDBKey(sgdbKey)
+                        sgdbKey = ""
+                    } catch {
+                        model.banner = AppModel.Banner(message: error.localizedDescription)
+                    }
+                }
+                .disabled(sgdbKey.trimmingCharacters(in: .whitespaces).isEmpty)
+                Spacer()
+                Text("艺术图选择随同步数据同步；图片只保存链接。")
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+            }
         } header: {
             Text("Steam")
+        } footer: {
+            Text("SteamID 与 API Key 只保存在本机；导入的累计时长与手动会话分开统计，Steam 也不提供历史逐次会话。导入前会先显示预览。")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
     }
+
+    private var previewBinding: Binding<Bool> {
+        Binding(
+            get: { model.steamPreview != nil },
+            set: { if !$0 { model.steamPreview = nil } }
+        )
+    }
+
 
     private var dataSection: some View {
         Section("数据") {
@@ -440,6 +539,7 @@ struct SettingsView: View {
         webdavPrefix = configuration.webdav.prefix.isEmpty ? "veyora-sync" : configuration.webdav.prefix
         webdavUser = configuration.webdav.username
         deviceName = model.store.device.displayName
+        steamID = model.steamID
     }
 
     private func resetForms() {

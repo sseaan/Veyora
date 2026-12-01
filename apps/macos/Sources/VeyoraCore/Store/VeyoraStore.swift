@@ -248,6 +248,47 @@ public final class VeyoraStore {
         try updateGame(id: id) { $0.deletedAt = nil }
     }
 
+    // MARK: - Steam import bookkeeping
+
+    /// Looks a game up by `(source = steam, sourceGameId = appId)`.
+    public func gameBySteamId(_ appId: String) throws -> Game? {
+        guard let row = try database.query(
+            "SELECT * FROM games WHERE source = 'steam' AND source_game_id = ?",
+            [.text(appId)]
+        ).first else { return nil }
+        return try game(from: row)
+    }
+
+    /// Title last written by the Steam importer. nil means "unknown", which is
+    /// treated as "do not overwrite" so a user edit can never be lost.
+    public func steamTitleAtImport(gameID: String) throws -> String? {
+        try database.query(
+            "SELECT steam_title_at_import FROM games WHERE id = ?",
+            [.text(gameID)]
+        ).first?.string("steam_title_at_import")
+    }
+
+    public func setSteamTitleAtImport(gameID: String, title: String) throws {
+        try database.execute(
+            "UPDATE games SET steam_title_at_import = ? WHERE id = ?",
+            [.text(title), .text(gameID)]
+        )
+    }
+
+    public func steamMetadataFetchedAt(gameID: String) throws -> Date? {
+        try database.query(
+            "SELECT steam_metadata_at FROM games WHERE id = ?",
+            [.text(gameID)]
+        ).first?.string("steam_metadata_at").flatMap(VeyoraJSON.parse)
+    }
+
+    public func markSteamMetadataFetched(gameID: String, at date: Date = Date()) throws {
+        try database.execute(
+            "UPDATE games SET steam_metadata_at = ? WHERE id = ?",
+            [.text(VeyoraJSON.format(date)), .text(gameID)]
+        )
+    }
+
     // MARK: - Sessions
 
     public func sessions(gameID: String, includeDeleted: Bool = false) throws -> [PlaySession] {
@@ -546,6 +587,10 @@ public final class VeyoraStore {
             title: row.string("title") ?? "",
             normalizedTitle: row.string("normalized_title") ?? "",
             coverURL: row.string("cover_url"),
+            coverArtURL: row.string("cover_art_url"),
+            heroArtURL: row.string("hero_art_url"),
+            artworkAttribution: row.string("artwork_attribution"),
+            artworkSourceURL: row.string("artwork_source_url"),
             platformNames: Self.decodeStringArray(row.string("platform_names")),
             status: GameStatus(rawValue: row.string("status") ?? "") ?? .backlog,
             rating: row.double("rating"),
@@ -628,14 +673,19 @@ public final class VeyoraStore {
             """
             INSERT INTO games (
                 id, source, source_game_id, title, normalized_title, cover_url,
+                cover_art_url, hero_art_url, artwork_attribution, artwork_source_url,
                 platform_names, status, rating, tags, genres, release_year,
                 started_at, completed_at, notes, imported_playtime_seconds,
                 created_at, updated_at, deleted_at, field_versions, extra_fields
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
                 source = excluded.source, source_game_id = excluded.source_game_id,
                 title = excluded.title, normalized_title = excluded.normalized_title,
-                cover_url = excluded.cover_url, platform_names = excluded.platform_names,
+                cover_url = excluded.cover_url,
+                cover_art_url = excluded.cover_art_url, hero_art_url = excluded.hero_art_url,
+                artwork_attribution = excluded.artwork_attribution,
+                artwork_source_url = excluded.artwork_source_url,
+                platform_names = excluded.platform_names,
                 status = excluded.status, rating = excluded.rating, tags = excluded.tags,
                 genres = excluded.genres, release_year = excluded.release_year,
                 started_at = excluded.started_at, completed_at = excluded.completed_at,
@@ -647,6 +697,8 @@ public final class VeyoraStore {
             [
                 .text(game.id), .text(game.source.rawValue), .text(game.sourceGameId),
                 .text(game.title), .text(game.normalizedTitle), .text(game.coverURL),
+                .text(game.coverArtURL), .text(game.heroArtURL),
+                .text(game.artworkAttribution), .text(game.artworkSourceURL),
                 .text(Self.encodeStringArray(game.platformNames)), .text(game.status.rawValue),
                 .double(game.rating), .text(Self.encodeStringArray(game.tags)),
                 .text(Self.encodeStringArray(game.genres)),
@@ -778,6 +830,10 @@ public final class VeyoraStore {
             "title": .string(game.title),
             "normalizedTitle": .string(NormalizeTitle.apply(game.title)),
             "coverURL": .init(string: game.coverURL),
+            "coverArtURL": .init(string: game.coverArtURL),
+            "heroArtURL": .init(string: game.heroArtURL),
+            "artworkAttribution": .init(string: game.artworkAttribution),
+            "artworkSourceURL": .init(string: game.artworkSourceURL),
             "platformNames": .init(strings: game.platformNames),
             "status": .string(game.status.rawValue),
             "rating": .init(double: game.rating),
@@ -1014,6 +1070,10 @@ extension Game {
         case "source": game.source = value.stringValue.flatMap(GameSource.init(rawValue:)) ?? game.source
         case "sourceGameId": game.sourceGameId = value.stringValue
         case "coverURL": game.coverURL = value.stringValue
+        case "coverArtURL": game.coverArtURL = value.stringValue
+        case "heroArtURL": game.heroArtURL = value.stringValue
+        case "artworkAttribution": game.artworkAttribution = value.stringValue
+        case "artworkSourceURL": game.artworkSourceURL = value.stringValue
         case "platformNames": game.platformNames = value.arrayValue?.compactMap(\.stringValue) ?? []
         case "status": game.status = value.stringValue.flatMap(GameStatus.init(rawValue:)) ?? game.status
         case "rating": game.rating = value.doubleValue

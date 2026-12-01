@@ -65,6 +65,12 @@ public struct Game: Identifiable, Hashable, Codable, Sendable {
     public var title: String
     public var normalizedTitle: String
     public var coverURL: String?
+    /// User-selected artwork (SteamGridDB or any URL). These win over the
+    /// importer-supplied `coverURL` and are synced like any other field.
+    public var coverArtURL: String?
+    public var heroArtURL: String?
+    public var artworkAttribution: String?
+    public var artworkSourceURL: String?
     public var platformNames: [String]
     public var status: GameStatus
     /// 0...10 in half steps; nil when unrated.
@@ -84,6 +90,7 @@ public struct Game: Identifiable, Hashable, Codable, Sendable {
 
     public static let fieldNames = [
         "source", "sourceGameId", "title", "normalizedTitle", "coverURL",
+        "coverArtURL", "heroArtURL", "artworkAttribution", "artworkSourceURL",
         "platformNames", "status", "rating", "tags", "genres", "releaseYear",
         "startedAt", "completedAt", "notes", "importedPlaytimeSeconds", "deletedAt",
     ]
@@ -95,6 +102,10 @@ public struct Game: Identifiable, Hashable, Codable, Sendable {
         title: String,
         normalizedTitle: String? = nil,
         coverURL: String? = nil,
+        coverArtURL: String? = nil,
+        heroArtURL: String? = nil,
+        artworkAttribution: String? = nil,
+        artworkSourceURL: String? = nil,
         platformNames: [String] = [],
         status: GameStatus = .backlog,
         rating: Double? = nil,
@@ -116,6 +127,10 @@ public struct Game: Identifiable, Hashable, Codable, Sendable {
         self.title = title
         self.normalizedTitle = normalizedTitle ?? NormalizeTitle.apply(title)
         self.coverURL = coverURL
+        self.coverArtURL = coverArtURL
+        self.heroArtURL = heroArtURL
+        self.artworkAttribution = artworkAttribution
+        self.artworkSourceURL = artworkSourceURL
         self.platformNames = platformNames
         self.status = status
         self.rating = rating
@@ -133,9 +148,11 @@ public struct Game: Identifiable, Hashable, Codable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, source, sourceGameId, title, normalizedTitle, coverURL, platformNames,
-             status, rating, tags, genres, releaseYear, startedAt, completedAt, notes,
-             importedPlaytimeSeconds, createdAt, updatedAt, deletedAt, fieldVersions
+        case id, source, sourceGameId, title, normalizedTitle, coverURL,
+             coverArtURL, heroArtURL, artworkAttribution, artworkSourceURL,
+             platformNames, status, rating, tags, genres, releaseYear, startedAt,
+             completedAt, notes, importedPlaytimeSeconds, createdAt, updatedAt,
+             deletedAt, fieldVersions
     }
 
     /// Tolerant decoding: another implementation may serialize an empty slice as
@@ -149,6 +166,10 @@ public struct Game: Identifiable, Hashable, Codable, Sendable {
         title = try container.decode(String.self, forKey: .title)
         normalizedTitle = try container.decodeIfPresent(String.self, forKey: .normalizedTitle) ?? NormalizeTitle.apply(title)
         coverURL = try container.decodeIfPresent(String.self, forKey: .coverURL)
+        coverArtURL = try container.decodeIfPresent(String.self, forKey: .coverArtURL)
+        heroArtURL = try container.decodeIfPresent(String.self, forKey: .heroArtURL)
+        artworkAttribution = try container.decodeIfPresent(String.self, forKey: .artworkAttribution)
+        artworkSourceURL = try container.decodeIfPresent(String.self, forKey: .artworkSourceURL)
         platformNames = try container.decodeIfPresent([String].self, forKey: .platformNames) ?? []
         status = try container.decodeIfPresent(GameStatus.self, forKey: .status) ?? .backlog
         rating = try container.decodeIfPresent(Double.self, forKey: .rating)

@@ -261,7 +261,7 @@ struct GameHeroRow: View {
         Color.clear
             .frame(height: 112)
             .overlay {
-                CoverArt(title: game.title, url: game.coverURL)
+                CoverArt(title: game.title, url: game.heroCoverURL)
             }
             .overlay {
                 LinearGradient(
@@ -272,7 +272,7 @@ struct GameHeroRow: View {
             }
             .overlay(alignment: .bottomLeading) {
                 HStack(spacing: 14) {
-                    CoverView(title: game.title, url: game.coverURL, cornerRadius: 8)
+                    CoverView(title: game.title, url: game.portraitCoverURL, cornerRadius: 8)
                         .frame(width: 48, height: 64)
                         .shadow(color: .black.opacity(0.4), radius: 6, y: 3)
                     VStack(alignment: .leading, spacing: 5) {

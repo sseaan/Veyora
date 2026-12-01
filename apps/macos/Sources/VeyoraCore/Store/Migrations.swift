@@ -113,6 +113,15 @@ public enum Migrations {
             "CREATE INDEX IF NOT EXISTS idx_conflicts_resolution ON conflicts(resolution)",
             "CREATE INDEX IF NOT EXISTS idx_conflicts_entity ON conflicts(entity_type, entity_id)",
         ],
+        // v2: user-selected artwork (synced) and Steam import bookkeeping (local)
+        [
+            "ALTER TABLE games ADD COLUMN cover_art_url TEXT",
+            "ALTER TABLE games ADD COLUMN hero_art_url TEXT",
+            "ALTER TABLE games ADD COLUMN artwork_attribution TEXT",
+            "ALTER TABLE games ADD COLUMN artwork_source_url TEXT",
+            "ALTER TABLE games ADD COLUMN steam_title_at_import TEXT",
+            "ALTER TABLE games ADD COLUMN steam_metadata_at TEXT",
+        ],
     ]
 
     public static func migrate(_ database: SQLiteDatabase) throws {

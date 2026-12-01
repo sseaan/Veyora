@@ -90,6 +90,8 @@ public final class InMemoryCredentialStore: CredentialStore {
 public enum CredentialKeys {
     public static let goServerToken = "sync.go.token"
     public static let steamAPIKey = "steam.apiKey"
+    /// Optional artwork provider key. Device-local like every other secret.
+    public static let steamGridDBAPIKey = "steamgriddb.apiKey"
     public static let s3Secret = "sync.s3.secret"
     public static let webdavPassword = "sync.webdav.password"
     /// Sync passphrase for S3/WebDAV. Device-local by design: it is never part

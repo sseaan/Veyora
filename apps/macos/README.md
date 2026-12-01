@@ -22,6 +22,7 @@ Sources/
     Store/            SQLite、迁移、操作日志、冲突
     Sync/             SyncTransport、HTTP 传输、同步引擎、后端配置
     Sync/File/        sync-v1 加密封装、manifest、S3 与 WebDAV 适配器
+    Steam/            Steam 客户端、导入预览/报告、元数据、SteamGridDB 艺术图
     Security/         Keychain 封装
     Stats/            统计（与 internal/stats 对齐）
   VeyoraApp/          SwiftUI 界面
@@ -48,6 +49,15 @@ Tests/VeyoraCoreTests/
 - **视图**：游戏库支持列表（模糊 Hero 背景）与卡片（封面铺满，2/3 列）；详情页为
   刮削墙布局（模糊背景 + 海报 + 图标统计条 + 概览/记录标签页）。
 
+## Steam 导入（阶段 6）
+
+- 设置页填写 SteamID64 与 Web API Key（Key 只进 Keychain），先**验证并预览**再确认导入。
+- 去重键 `steam:<appid>`；已删除的本地游戏不复活；用户改过的标题不会被覆盖（`steam_title_at_import` 标记）。
+- 导入只写来源字段与累计时长，新建游戏固定为"待玩"；Steam 不提供历史逐次会话。
+- 详情页按需拉取 `appdetails`（7 天缓存），只更新类型/发行年份/封面；提供 SteamDB 外链。
+- 可选 SteamGridDB：详情页更换封面/横幅，选择写入 `coverArtURL` / `heroArtURL` 并随同步数据同步；
+  无 Key 时使用 Steam 官方图。
+
 ## 当前状态（阶段 5）
 
 已完成：本地游戏库、详情、手动会话、时间线、基础统计、设置、引导；Go 服务、S3 与 WebDAV 三种后端；
@@ -56,11 +66,13 @@ Tests/VeyoraCoreTests/
 测试：`swift test` 覆盖领域逻辑、合并、统计、加密向量（与 Go/ArkTS 共享）、manifest checksum、
 SigV4 已知向量、S3/WebDAV 条件写入与文件传输的双设备场景。
 
-## 已知限制（阶段 5）
+## 已知限制（阶段 6）
 
-- Steam 导入在阶段 6 接入，设置页显示占位说明；API Key 只会进入 Keychain。
 - 完整统计仪表盘（热力图、时段对比、标签/年份分组）在阶段 7 扩展；当前提供总量、趋势、连续天数、排行与状态分布。
 - 同步冲突处理提供"保留本地/保留远端/已手动合并"，尚无逐字段手动合并编辑器。
 - 每个加密对象独立使用 PBKDF2（600k 次）派生密钥；库很大时首同步会按对象数量线性变慢。
   快照会随块追加生成，后续首同步只读一个快照 + 少量块。
 - 远端快照只保留最新 3 份索引；更早的密文对象不会主动删除（需要用户自行清理存储）。
+- Steam 不下发历史逐次会话，导入时长不参与热力图/连续天数；Steam 资料私有时只能看到可读错误。
+- SteamGridDB 是可选第三方服务：无公开 SLA，图片可能被删除或 CDN 失效；应用会回退到 Steam 官方图。
+  未实现批量预取与素材下载，只保存链接并标注作者。

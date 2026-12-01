@@ -10,6 +10,8 @@ struct GameDetailView: View {
     let gameID: String
     @State private var confirmingDelete = false
     @State private var tab = 0
+    @State private var showArtworkPicker = false
+    @State private var pickerKind: SGDBKind = .grid
 
     private var game: Game? { model.game(id: gameID) }
 
@@ -73,12 +75,103 @@ struct GameDetailView: View {
                 } else {
                     records(game)
                 }
+                if game.source == .steam {
+                    steamCard(game)
+                }
             }
             .padding(20)
             .frame(maxWidth: 980, alignment: .leading)
         }
         .frame(maxWidth: .infinity)
         .background(.background)
+        .task(id: gameID) {
+            await model.refreshSteamMetadata(gameID: gameID)
+        }
+        .sheet(isPresented: $showArtworkPicker) {
+            if let appID = game.sourceGameId {
+                ArtworkPickerSheet(
+                    gameID: game.id,
+                    steamAppID: appID,
+                    gameTitle: game.title,
+                    initialKind: pickerKind
+                )
+            }
+        }
+    }
+
+    // MARK: - Steam
+
+    private func steamCard(_ game: Game) -> some View {
+        SectionCard(title: "Steam") {
+            VStack(alignment: .leading, spacing: 10) {
+                if let appID = game.sourceGameId {
+                    HStack(spacing: 12) {
+                        Text("App ID \(appID)")
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                        if let url = URL(string: "https://steamdb.info/app/\(appID)/") {
+                            Link("SteamDB", destination: url)
+                                .font(.system(size: 11))
+                        }
+                        if let url = URL(string: "https://steamdb.info/app/\(appID)/charts/") {
+                            Link("时长图表", destination: url)
+                                .font(.system(size: 11))
+                        }
+                        Spacer()
+                        if let fetchedAt = model.steamMetadataFetchedAt(gameID: game.id) {
+                            Text("元数据更新于 \(Format.fullDate(CivilDate(date: fetchedAt)))")
+                                .font(.system(size: 10))
+                                .foregroundStyle(.tertiary)
+                        }
+                        Button(model.metadataBusyGameID == game.id ? "更新中…" : "刷新元数据") {
+                            Task { await model.refreshSteamMetadata(gameID: game.id, force: true) }
+                        }
+                        .controlSize(.small)
+                        .disabled(model.metadataBusyGameID == game.id)
+                    }
+
+                    HStack(spacing: 8) {
+                        Button("更换封面") {
+                            pickerKind = .grid
+                            showArtworkPicker = true
+                        }
+                        Button("更换横幅") {
+                            pickerKind = .hero
+                            showArtworkPicker = true
+                        }
+                        if game.artworkAttribution != nil {
+                            Button("恢复 Steam 官方图") {
+                                model.resetArtwork(gameID: game.id)
+                            }
+                        }
+                        Spacer()
+                        if !model.hasSGDBAPIKey {
+                            Text("在设置里填写 SteamGridDB API Key 可更换社区艺术图")
+                                .font(.system(size: 10))
+                                .foregroundStyle(.tertiary)
+                        } else if let attribution = game.artworkAttribution {
+                            Text(attribution)
+                                .font(.system(size: 10))
+                                .foregroundStyle(.secondary)
+                            if let source = game.artworkSourceURL, let url = URL(string: source) {
+                                Link("来源", destination: url)
+                                    .font(.system(size: 10))
+                            }
+                        }
+                    }
+
+                    if let message = model.metadataMessages[game.id] {
+                        Text(message)
+                            .font(.system(size: 10))
+                            .foregroundStyle(.secondary)
+                    }
+                    Text("Steam 不提供历史逐次会话：导入的累计时长只计入总览，不会生成游玩日期。")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.tertiary)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 
     // MARK: - Hero

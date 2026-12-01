@@ -114,6 +114,20 @@ public enum GameValidator {
         validateStringList("tags", game.tags, limit: 64, &issues)
         validateStringList("genres", game.genres, limit: 64, &issues)
 
+        for (field, url) in [
+            ("coverURL", game.coverURL),
+            ("coverArtURL", game.coverArtURL),
+            ("heroArtURL", game.heroArtURL),
+            ("artworkSourceURL", game.artworkSourceURL),
+        ] {
+            guard let url else { continue }
+            if url.count > 2048 { fail(field, "URL 最多 2048 个字符") }
+            if !url.hasPrefix("https://") && !url.hasPrefix("http://") { fail(field, "必须是 http(s) URL") }
+        }
+        if let attribution = game.artworkAttribution, attribution.count > 200 {
+            fail("artworkAttribution", "最多 200 个字符")
+        }
+
         if let year = game.releaseYear, year < 1950 || year > 2200 {
             fail("releaseYear", "发行年份必须在 1950 到 2200 之间")
         }
@@ -260,11 +274,16 @@ public enum PayloadValidator {
                 return "内容过长"
             }
             return nil
-        case "coverURL":
+        case "coverURL", "coverArtURL", "heroArtURL", "artworkSourceURL":
             if value.isNull { return nil }
             guard let url = value.stringValue else { return "必须是字符串或 null" }
             if url.count > 2048 { return "过长" }
             if !url.hasPrefix("https://") && !url.hasPrefix("http://") { return "必须是 http(s) URL" }
+            return nil
+        case "artworkAttribution":
+            if value.isNull { return nil }
+            guard let text = value.stringValue else { return "必须是字符串或 null" }
+            if text.count > 200 { return "最多 200 个字符" }
             return nil
         case "platformNames", "tags", "genres":
             if value.isNull { return "不能为 null" }
