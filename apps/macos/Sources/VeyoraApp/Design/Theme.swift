@@ -201,6 +201,14 @@ struct StatTile: View {
     let title: String
     let value: String
     let symbol: String
+    var detail: String?
+
+    init(title: String, value: String, symbol: String, detail: String? = nil) {
+        self.title = title
+        self.value = value
+        self.symbol = symbol
+        self.detail = detail
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -216,6 +224,12 @@ struct StatTile: View {
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
+            if let detail {
+                Text(detail)
+                    .font(.system(size: 9))
+                    .foregroundStyle(.tertiary)
+                    .lineLimit(2)
+            }
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)

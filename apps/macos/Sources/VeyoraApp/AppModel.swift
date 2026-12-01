@@ -95,6 +95,8 @@ final class AppModel: ObservableObject {
     @Published var showOnboarding = false
     @Published var banner: Banner?
     @Published var selectedGameID: String?
+    /// Bumped on every reload so derived screens (statistics) can recompute.
+    @Published var dataRevision = 0
 
     // Steam import + artwork
     @Published var steamPreview: SteamImportPreview?
@@ -136,6 +138,7 @@ final class AppModel: ObservableObject {
         games = (try? store.games()) ?? []
         sessions = (try? store.allSessions()) ?? []
         conflicts = (try? store.conflicts(unresolvedOnly: true)) ?? []
+        dataRevision += 1
         sync.refreshCounts()
     }
 
