@@ -12,7 +12,15 @@ import {
   BACKEND_GO, BACKEND_S3, BACKEND_WEBDAV, BACKENDS, BackendSettings, Backends, SwitchPlan, backendDetail,
   backendLabel, backendRequiresPassphrase
 } from '../services/sync/Backends';
-import { BackendSecrets, SECRET_PASSPHRASE, SECRET_S3, SECRET_WEBDAV, Credentials, emptySecrets } from '../services/sync/Credentials';
+import {
+  BackendSecrets, SECRET_PASSPHRASE, SECRET_S3, SECRET_SGDB, SECRET_STEAM, SECRET_WEBDAV, Credentials
+} from '../services/sync/Credentials';
+import { SteamClient } from '../services/steam/SteamClient';
+import {
+  SteamImportIssue, SteamImportPreview, SteamImportReport, SteamImportService, reportSummary
+} from '../services/steam/SteamImport';
+import { SteamStore } from '../data/SteamStore';
+import { Settings } from '../data/Settings';
 import { formatTimestamp } from '../domain/Time';
 
 @Component
@@ -48,6 +56,16 @@ export struct SettingsPage {
   @State plan: SwitchPlan = {
     from: '', to: BACKEND_GO, requiresConfirmation: false, pendingUploads: 0, localGames: 0, warnings: []
   };
+  @State steamID: string = '';
+  @State steamKey: string = '';
+  @State sgdbKey: string = '';
+  @State hasSteamKey: boolean = false;
+  @State hasSGDBKey: boolean = false;
+  @State steamBusy: boolean = false;
+  @State steamMessage: string = '';
+  @State steamPreview: SteamImportPreview | null = null;
+  @State steamReport: SteamImportReport | null = null;
+  @State lastReportText: string = '';
   @State hasStoredToken: boolean = false;
   @State hasStoredS3Secret: boolean = false;
   @State hasStoredWebdavPassword: boolean = false;
@@ -92,6 +110,11 @@ export struct SettingsPage {
       this.hasStoredWebdavPassword = await Credentials.loadSecret(SECRET_WEBDAV) !== null;
       this.hasStoredPassphrase = await Credentials.loadSecret(SECRET_PASSPHRASE) !== null;
       this.plan = await SyncService.switchPlan(context, this.backendKind);
+      this.steamID = await Settings.getOr(context, 'steam.steamID', '');
+      this.hasSteamKey = await Credentials.loadSecret(SECRET_STEAM) !== null;
+      this.hasSGDBKey = await Credentials.loadSecret(SECRET_SGDB) !== null;
+      const reportText: string | null = await SteamStore.lastReport(context);
+      this.lastReportText = reportText === null ? '' : reportText;
       this.deviceId = DeviceIdentity.deviceId();
       this.gamesCount = (await GameStore.list(context)).length;
       this.sessionsCount = (await SessionStore.listAll(context)).length;
@@ -220,6 +243,262 @@ export struct SettingsPage {
       await this.reload();
     } catch (error) {
       this.message = (error as Error).message;
+    }
+  }
+
+  // MARK: - Steam
+
+  private async previewSteam(): Promise<void> {
+    const context: common.Context = getContext(this) as common.Context;
+    this.steamBusy = true;
+    this.steamMessage = '';
+    this.steamReport = null;
+    try {
+      const trimmedID: string = this.steamID.trim();
+      if (!SteamClient.isValidSteamID(trimmedID)) {
+        throw new Error('SteamID 必须是 17 位数字');
+      }
+      let key: string = this.steamKey.trim();
+      if (key.length === 0) {
+        const stored: string | null = await Credentials.loadSecret(SECRET_STEAM);
+        key = stored === null ? '' : stored;
+      }
+      if (!SteamClient.isValidAPIKey(key)) {
+        throw new Error('Steam API Key 必须是 32 位十六进制字符');
+      }
+      const preview: SteamImportPreview = await SteamImportService.preview(context, trimmedID, key);
+      await Credentials.saveSecret(SECRET_STEAM, key);
+      await Settings.set(context, 'steam.steamID', trimmedID);
+      this.steamKey = '';
+      this.hasSteamKey = true;
+      this.steamPreview = preview;
+    } catch (error) {
+      this.steamMessage = (error as Error).message;
+    } finally {
+      this.steamBusy = false;
+    }
+  }
+
+  private async confirmSteam(): Promise<void> {
+    if (this.steamPreview === null) {
+      return;
+    }
+    const context: common.Context = getContext(this) as common.Context;
+    this.steamBusy = true;
+    try {
+      const report: SteamImportReport = await SteamImportService.apply(context, this.steamPreview);
+      this.steamReport = report;
+      this.lastReportText = JSON.stringify(report);
+      this.steamPreview = null;
+      SyncService.requestSync(context, 0);
+      SyncService.bumpLibrary();
+      await this.reload();
+    } catch (error) {
+      this.steamMessage = (error as Error).message;
+    } finally {
+      this.steamBusy = false;
+    }
+  }
+
+  private async clearSteam(): Promise<void> {
+    const context: common.Context = getContext(this) as common.Context;
+    await Credentials.clearSteam();
+    await Settings.set(context, 'steam.steamID', null);
+    this.steamID = '';
+    this.steamKey = '';
+    this.sgdbKey = '';
+    this.hasSteamKey = false;
+    this.hasSGDBKey = false;
+    this.steamPreview = null;
+    this.steamReport = null;
+    this.steamMessage = '';
+  }
+
+  private async saveSGDB(): Promise<void> {
+    const context: common.Context = getContext(this) as common.Context;
+    const trimmed: string = this.sgdbKey.trim();
+    if (trimmed.length === 0) {
+      return;
+    }
+    try {
+      await Credentials.saveSecret(SECRET_SGDB, trimmed);
+      this.sgdbKey = '';
+      this.hasSGDBKey = true;
+      this.steamMessage = '';
+    } catch (error) {
+      this.steamMessage = (error as Error).message;
+    }
+  }
+
+  private async clearSGDB(): Promise<void> {
+    const context: common.Context = getContext(this) as common.Context;
+    await Credentials.clearSGDB();
+    this.hasSGDBKey = false;
+    this.sgdbKey = '';
+  }
+
+  @Builder
+  steamCard() {
+    SectionCard({ title: 'Steam' }) {
+      Column({ space: 10 }) {
+        Text('SteamID 与 API Key 只保存在本机安全存储；导入前会先显示预览，累计时长与手动会话分开统计。')
+          .fontSize(10)
+          .fontColor(TEXT_TERTIARY)
+        TextInput({ text: this.steamID, placeholder: 'SteamID64（17 位数字）' })
+          .height(40)
+          .onChange((value: string) => {
+            this.steamID = value;
+          })
+        TextInput({
+          text: this.steamKey,
+          placeholder: this.hasSteamKey ? 'API Key 已保存（留空则沿用）' : 'Steam Web API Key（32 位）'
+        })
+          .height(40)
+          .type(InputType.Password)
+          .onChange((value: string) => {
+            this.steamKey = value;
+          })
+        Row({ space: 8 }) {
+          Button(this.steamBusy ? '读取中…' : '验证并预览')
+            .fontSize(12)
+            .height(34)
+            .backgroundColor(ACCENT)
+            .fontColor('#FFFFFF')
+            .enabled(!this.steamBusy && this.steamID.trim().length > 0)
+            .onClick(() => this.previewSteam())
+          if (this.hasSteamKey) {
+            Button('清除 Steam 凭据')
+              .fontSize(12)
+              .height(34)
+              .backgroundColor('#F1EFF6')
+              .fontColor('#A33B3B')
+              .onClick(() => this.clearSteam())
+          }
+          Blank()
+        }
+        .width('100%')
+
+        if (this.steamMessage.length > 0) {
+          Text(this.steamMessage)
+            .fontSize(11)
+            .fontColor('#A33B3B')
+        }
+
+        if (this.steamPreview !== null) {
+          Column({ space: 6 }) {
+            Text(`预览：新增 ${this.steamPreview.added} · 更新 ${this.steamPreview.updated} · ` +
+              `无变化 ${this.steamPreview.unchanged} · 跳过 ${this.steamPreview.skipped}`)
+              .fontSize(11)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(TEXT_PRIMARY)
+            Text(`${this.steamPreview.personaName} · ${this.steamPreview.steamId}`)
+              .fontSize(10)
+              .fontColor(TEXT_TERTIARY)
+            ForEach(this.steamPreview.warnings, (warning: string) => {
+              Text(`• ${warning}`)
+                .fontSize(10)
+                .fontColor(TEXT_SECONDARY)
+                .width('100%')
+            }, (warning: string) => warning)
+            Row({ space: 8 }) {
+              Button('确认导入')
+                .fontSize(12)
+                .height(34)
+                .backgroundColor(ACCENT)
+                .fontColor('#FFFFFF')
+                .enabled(!this.steamBusy)
+                .onClick(() => this.confirmSteam())
+              Button('取消')
+                .fontSize(12)
+                .height(34)
+                .backgroundColor('#F1EFF6')
+                .fontColor(TEXT_SECONDARY)
+                .onClick(() => {
+                  this.steamPreview = null;
+                })
+            }
+            .width('100%')
+          }
+          .width('100%')
+          .padding(10)
+          .backgroundColor('#FBFAFD')
+          .borderRadius(10)
+        }
+
+        if (this.steamReport !== null) {
+          Column({ space: 5 }) {
+            Text('导入完成')
+              .fontSize(11)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(TEXT_PRIMARY)
+            Text(reportSummary(this.steamReport))
+              .fontSize(10)
+              .fontColor(TEXT_SECONDARY)
+            ForEach(this.steamReport.skipped, (issue: SteamImportIssue) => {
+              Text(`跳过：${issue.title === null ? issue.appId : issue.title}（${issue.reason}）`)
+                .fontSize(10)
+                .fontColor(TEXT_TERTIARY)
+            }, (issue: SteamImportIssue) => issue.appId)
+            Button('关闭报告')
+              .fontSize(11)
+              .height(30)
+              .backgroundColor('#F1EFF6')
+              .fontColor(TEXT_SECONDARY)
+              .onClick(() => {
+                this.steamReport = null;
+              })
+          }
+          .alignItems(HorizontalAlign.Start)
+          .width('100%')
+          .padding(10)
+          .backgroundColor('#FBFAFD')
+          .borderRadius(10)
+        } else if (this.lastReportText.length > 0) {
+          Text('上次导入报告已保存在本机。')
+            .fontSize(10)
+            .fontColor(TEXT_TERTIARY)
+        }
+
+        Divider().color('#14000000')
+
+        Row() {
+          Text('SteamGridDB 艺术图（可选）')
+            .fontSize(11)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(TEXT_PRIMARY)
+          Blank()
+          if (this.hasSGDBKey) {
+            Button('清除 Key')
+              .fontSize(10)
+              .height(28)
+              .backgroundColor('#F1EFF6')
+              .fontColor('#A33B3B')
+              .onClick(() => this.clearSGDB())
+          }
+        }
+        .width('100%')
+
+        TextInput({
+          text: this.sgdbKey,
+          placeholder: this.hasSGDBKey ? 'SteamGridDB Key 已保存' : '可选：更换封面/横幅'
+        })
+          .height(40)
+          .type(InputType.Password)
+          .onChange((value: string) => {
+            this.sgdbKey = value;
+          })
+        Button('保存 SteamGridDB Key')
+          .fontSize(12)
+          .height(34)
+          .backgroundColor('#F1EFF6')
+          .fontColor(ACCENT)
+          .enabled(this.sgdbKey.trim().length > 0)
+          .onClick(() => this.saveSGDB())
+        Text('艺术图选择随同步数据同步；图片只保存链接，不下载素材。')
+          .fontSize(10)
+          .fontColor(TEXT_TERTIARY)
+      }
+      .width('100%')
     }
   }
 
@@ -531,6 +810,8 @@ export struct SettingsPage {
           }
           .width('100%')
         }
+
+        this.steamCard()
 
         if (this.conflicts.length > 0) {
           SectionCard({ title: `冲突（${this.conflicts.length}）` }) {

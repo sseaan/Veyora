@@ -8,6 +8,7 @@ export const GAME_STATUSES: string[] = ['backlog', 'playing', 'completed', 'paus
 
 export const GAME_FIELDS: string[] = [
   'source', 'sourceGameId', 'title', 'normalizedTitle', 'coverURL',
+  'coverArtURL', 'heroArtURL', 'artworkAttribution', 'artworkSourceURL',
   'platformNames', 'status', 'rating', 'tags', 'genres', 'releaseYear',
   'startedAt', 'completedAt', 'notes', 'importedPlaytimeSeconds', 'deletedAt'
 ];
@@ -26,6 +27,10 @@ export interface Game {
   title: string;
   normalizedTitle: string;
   coverURL: string | null;
+  coverArtURL: string | null;
+  heroArtURL: string | null;
+  artworkAttribution: string | null;
+  artworkSourceURL: string | null;
   platformNames: string[];
   status: string;
   rating: number | null;
@@ -261,6 +266,9 @@ export function steamAppID(url: string | null): string | null {
 
 /** Portrait poster for cards and list thumbnails. */
 export function portraitCoverURL(game: Game): string | null {
+  if (game.coverArtURL !== null && game.coverArtURL.length > 0) {
+    return game.coverArtURL;
+  }
   if (game.coverURL === null || game.coverURL.length === 0) {
     return null;
   }
@@ -273,6 +281,9 @@ export function portraitCoverURL(game: Game): string | null {
 
 /** Wide hero art for the detail header and list backdrop. */
 export function heroCoverURL(game: Game): string | null {
+  if (game.heroArtURL !== null && game.heroArtURL.length > 0) {
+    return game.heroArtURL;
+  }
   if (game.coverURL === null || game.coverURL.length === 0) {
     return null;
   }

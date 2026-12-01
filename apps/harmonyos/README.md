@@ -31,6 +31,7 @@ entry/src/main/ets/
   data/                        RDB schema/迁移、游戏/会话仓库、操作日志、设置
   services/sync/               HTTP 传输、Asset Store 凭据、同步引擎、后端配置、冲突处理
   services/sync/file/          sync-v1 加密封装、manifest、S3 与 WebDAV 适配器、FileSyncTransport
+  services/steam/              Steam 客户端、导入预览/报告、元数据、SteamGridDB
   pages/                       游戏库、详情、编辑、会话录入、时间线、统计、设置、引导
   components/                  悬浮底栏图标、状态标签、封面、卡片
   common/                      主题 token、沉浸材质、HDS 标题栏、路由参数
@@ -54,18 +55,28 @@ entry/src/main/resources/rawfile/fixtures/  测试夹具（由脚本同步）
 - **凭据**：同步令牌只进系统 Asset Store，不进数据库、日志或同步数据。
 - **统计口径**：导入时长永远不参与日期维度；空数据时显示引导。
 
-## 当前状态（阶段 5）
+## Steam 导入（阶段 6）
+
+- 设置页填写 SteamID64 与 Web API Key（Key 只进 Asset Store），先预览再确认导入。
+- 去重、标题保护（`steam_title_at_import`）、已删除不复活、用户字段不被覆盖。
+- 详情页按需拉取商店元数据（7 天缓存），提供 SteamDB 外链。
+- 可选 SteamGridDB：更换封面/横幅，选择随同步数据同步；无 Key 时使用 Steam 官方图。
+
+## 当前状态（阶段 6）
 
 已完成：本地游戏库、详情、手动会话、时间线、基础统计、设置、引导；Go 服务、S3 与 WebDAV 三种后端；
-客户端加密、快照引导、后端切换确认与冲突处理。
+客户端加密、快照引导、后端切换确认与冲突处理；Steam 导入（预览/报告/按需元数据）与可选的
+SteamGridDB 封面/横幅选择。
 
 `ohosTest` 读取 `rawfile/fixtures/file-sync/`，逐字节验证与 Go/Swift 相同的加密向量与 manifest checksum，
 再用内存对象存储跑双设备 push/pull、分页、口令错误、块损坏与快照引导。
 
-后续阶段：Steam 导入（阶段 6）、完整统计仪表盘（阶段 7）。
+后续阶段：完整统计仪表盘与跨端体验（阶段 7）。
 
-## 已知限制（阶段 5）
+## 已知限制（阶段 6）
 
 - 每个加密对象独立使用 PBKDF2（600k 次）；库很大时首同步会按对象数量线性变慢。
 - 远端快照只保留最新 3 份索引；更早的密文对象不会主动删除。
 - 后端切换需要确认，确认后清空游标但保留本地库与待上传操作。
+- Steam 不提供历史逐次会话，导入时长不参与日期维度统计。
+- SteamGridDB 为可选第三方服务，失败时回退 Steam 官方图；不批量预取、不下载素材。

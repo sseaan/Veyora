@@ -5,11 +5,15 @@ const ALIAS_TOKEN: string = 'veyora.sync.token';
 const ALIAS_S3_SECRET: string = 'veyora.sync.s3.secret';
 const ALIAS_WEBDAV_PASSWORD: string = 'veyora.sync.webdav.password';
 const ALIAS_PASSPHRASE: string = 'veyora.sync.passphrase';
+const ALIAS_STEAM: string = 'veyora.steam.apiKey';
+const ALIAS_SGDB: string = 'veyora.steamgriddb.apiKey';
 
 /** Keys used with `Credentials.saveSecret` / `loadSecret`. */
 export const SECRET_S3: string = 's3';
 export const SECRET_WEBDAV: string = 'webdav';
 export const SECRET_PASSPHRASE: string = 'passphrase';
+export const SECRET_STEAM: string = 'steam';
+export const SECRET_SGDB: string = 'steamgriddb';
 
 /** All secrets for the configured backend. Never persisted outside the Asset Store. */
 export interface BackendSecrets {
@@ -97,6 +101,10 @@ export class Credentials {
       await Credentials.saveAlias(ALIAS_WEBDAV_PASSWORD, value);
     } else if (kind === SECRET_PASSPHRASE) {
       await Credentials.saveAlias(ALIAS_PASSPHRASE, value);
+    } else if (kind === SECRET_STEAM) {
+      await Credentials.saveAlias(ALIAS_STEAM, value);
+    } else if (kind === SECRET_SGDB) {
+      await Credentials.saveAlias(ALIAS_SGDB, value);
     }
   }
 
@@ -109,6 +117,12 @@ export class Credentials {
     }
     if (kind === SECRET_PASSPHRASE) {
       return Credentials.loadAlias(ALIAS_PASSPHRASE);
+    }
+    if (kind === SECRET_STEAM) {
+      return Credentials.loadAlias(ALIAS_STEAM);
+    }
+    if (kind === SECRET_SGDB) {
+      return Credentials.loadAlias(ALIAS_SGDB);
     }
     return null;
   }
@@ -138,6 +152,15 @@ export class Credentials {
   /** Clears the Go token only; used by the legacy disconnect path. */
   static async clear(): Promise<void> {
     await Credentials.removeAlias(ALIAS_TOKEN);
+  }
+
+  static async clearSteam(): Promise<void> {
+    await Credentials.removeAlias(ALIAS_STEAM);
+    await Credentials.removeAlias(ALIAS_SGDB);
+  }
+
+  static async clearSGDB(): Promise<void> {
+    await Credentials.removeAlias(ALIAS_SGDB);
   }
 
   static async clearAll(): Promise<void> {

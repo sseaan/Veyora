@@ -52,6 +52,10 @@ export function defaultFields(type: string): Record<string, string> {
   fields['title'] = '""';
   fields['normalizedTitle'] = '""';
   fields['coverURL'] = 'null';
+  fields['coverArtURL'] = 'null';
+  fields['heroArtURL'] = 'null';
+  fields['artworkAttribution'] = 'null';
+  fields['artworkSourceURL'] = 'null';
   fields['platformNames'] = '[]';
   fields['status'] = '"backlog"';
   fields['rating'] = 'null';
@@ -78,6 +82,10 @@ export class MergeEngine {
       'title': encodeString(game.title),
       'normalizedTitle': encodeString(normalizeTitle(game.title)),
       'coverURL': encodeNullableString(game.coverURL),
+      'coverArtURL': encodeNullableString(game.coverArtURL),
+      'heroArtURL': encodeNullableString(game.heroArtURL),
+      'artworkAttribution': encodeNullableString(game.artworkAttribution),
+      'artworkSourceURL': encodeNullableString(game.artworkSourceURL),
       'platformNames': JSON.stringify(game.platformNames),
       'status': encodeString(game.status),
       'rating': encodeNumber(game.rating),
@@ -130,6 +138,12 @@ export class MergeEngine {
       title: safeField<string>(fields['title'], 'title', '', (text: string) => decodeString(text, '')),
       normalizedTitle: safeField<string>(fields['normalizedTitle'], 'normalizedTitle', '', (text: string) => decodeString(text, '')),
       coverURL: safeField<string | null>(fields['coverURL'], 'coverURL', null, (text: string) => decodeNullableString(text)),
+      coverArtURL: safeField<string | null>(fields['coverArtURL'], 'coverArtURL', null, (text: string) => decodeNullableString(text)),
+      heroArtURL: safeField<string | null>(fields['heroArtURL'], 'heroArtURL', null, (text: string) => decodeNullableString(text)),
+      artworkAttribution: safeField<string | null>(fields['artworkAttribution'], 'artworkAttribution', null,
+        (text: string) => decodeNullableString(text)),
+      artworkSourceURL: safeField<string | null>(fields['artworkSourceURL'], 'artworkSourceURL', null,
+        (text: string) => decodeNullableString(text)),
       platformNames: safeField<string[]>(fields['platformNames'], 'platformNames', [], (text: string) => decodeStringArray(text)),
       status: safeField<string>(fields['status'], 'status', 'backlog', (text: string) => decodeString(text, 'backlog')),
       rating: safeField<number | null>(fields['rating'], 'rating', null, (text: string) => decodeNumber(text)),

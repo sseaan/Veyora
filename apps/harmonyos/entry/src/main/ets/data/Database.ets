@@ -2,7 +2,7 @@ import { relationalStore } from '@kit.ArkData';
 import { common } from '@kit.AbilityKit';
 
 const DATABASE_NAME: string = 'veyora.db';
-const DATABASE_VERSION: number = 1;
+const DATABASE_VERSION: number = 2;
 
 /**
  * Single RDB entry point with ordered migrations. A database written by a newer
@@ -34,6 +34,10 @@ export class Database {
     if (store.version < 1) {
       await Database.migrateV1(store);
       store.version = 1;
+    }
+    if (store.version < 2) {
+      await Database.migrateV2(store);
+      store.version = 2;
     }
     return store;
   }
@@ -130,6 +134,15 @@ export class Database {
       created_at TEXT NOT NULL
     )`);
     await store.executeSql('CREATE INDEX IF NOT EXISTS idx_conflicts_resolution ON conflicts(resolution)');
+  }
+
+  private static async migrateV2(store: relationalStore.RdbStore): Promise<void> {
+    await store.executeSql('ALTER TABLE games ADD COLUMN cover_art_url TEXT');
+    await store.executeSql('ALTER TABLE games ADD COLUMN hero_art_url TEXT');
+    await store.executeSql('ALTER TABLE games ADD COLUMN artwork_attribution TEXT');
+    await store.executeSql('ALTER TABLE games ADD COLUMN artwork_source_url TEXT');
+    await store.executeSql('ALTER TABLE games ADD COLUMN steam_title_at_import TEXT');
+    await store.executeSql('ALTER TABLE games ADD COLUMN steam_metadata_at TEXT');
   }
 
   static latestVersion(): number {

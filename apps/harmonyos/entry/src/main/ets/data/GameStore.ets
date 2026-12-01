@@ -19,6 +19,10 @@ export interface GameDraft {
   source: string;
   sourceGameId: string | null;
   coverURL: string | null;
+  coverArtURL: string | null;
+  heroArtURL: string | null;
+  artworkAttribution: string | null;
+  artworkSourceURL: string | null;
   platformNames: string[];
   status: string;
   rating: number | null;
@@ -48,6 +52,10 @@ export function emptyGameDraft(title: string): GameDraft {
     source: 'local',
     sourceGameId: null,
     coverURL: null,
+    coverArtURL: null,
+    heroArtURL: null,
+    artworkAttribution: null,
+    artworkSourceURL: null,
     platformNames: ['Steam'],
     status: 'backlog',
     rating: null,
@@ -72,6 +80,10 @@ export function gamePayloadText(game: Game): Record<string, string> {
   payload['title'] = encodeString(game.title);
   payload['normalizedTitle'] = encodeString(game.normalizedTitle);
   payload['coverURL'] = encodeNullableString(game.coverURL);
+  payload['coverArtURL'] = encodeNullableString(game.coverArtURL);
+  payload['heroArtURL'] = encodeNullableString(game.heroArtURL);
+  payload['artworkAttribution'] = encodeNullableString(game.artworkAttribution);
+  payload['artworkSourceURL'] = encodeNullableString(game.artworkSourceURL);
   payload['platformNames'] = JSON.stringify(game.platformNames);
   payload['status'] = encodeString(game.status);
   payload['rating'] = encodeNumber(game.rating);
@@ -137,6 +149,10 @@ export class GameStore {
         title: draft.title,
         normalizedTitle: normalizeTitle(draft.title),
         coverURL: draft.coverURL,
+        coverArtURL: draft.coverArtURL,
+        heroArtURL: draft.heroArtURL,
+        artworkAttribution: draft.artworkAttribution,
+        artworkSourceURL: draft.artworkSourceURL,
         platformNames: dedupePlatforms(draft.platformNames),
         status: draft.status,
         rating: draft.rating,

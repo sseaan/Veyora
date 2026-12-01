@@ -6,13 +6,23 @@ import { SessionStore } from '../data/SessionStore';
 import { CoverImage, SectionCard, EmptyHint } from '../components/Widgets';
 import { DetailHeaderStats } from '../components/DetailStats';
 import { CivilDate } from '../domain/CivilDate';
-import { formatPlaytime, formatTimeOfDay, formatRating, formatCompactPlaytime } from '../domain/Time';
+import {
+  formatPlaytime, formatTimeOfDay, formatRating, formatCompactPlaytime, formatTimestamp
+} from '../domain/Time';
 import {
   ACCENT, CARD_BG, PAGE_BG, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_TERTIARY, cardShadow, coverColors
 } from '../common/Theme';
 import { GameRoute, SessionEditParams } from '../common/Nav';
 import { immersiveTitleBar } from '../common/TitleBarOptions';
 import { SyncService } from '../services/sync/SyncService';
+import { Credentials, SECRET_SGDB, SECRET_STEAM } from '../services/sync/Credentials';
+import { SteamClient } from '../services/steam/SteamClient';
+import { SteamImportService } from '../services/steam/SteamImport';
+import {
+  ArtworkService, SGDB_GRID, SGDB_HERO, SGDBImage, SteamGridDBClient, previewURL
+} from '../services/steam/SteamGridDB';
+import { SteamStore } from '../data/SteamStore';
+import { isoToMillis } from '../domain/Time';
 
 /** Scraper-wall detail: full-bleed art, poster, stat strip, content tabs. */
 @Component
@@ -22,10 +32,138 @@ export struct GameDetailPage {
   @State game: Game | null = null;
   @State sessions: PlaySession[] = [];
   @State tab: number = 0;
+  @State hasSteamKey: boolean = false;
+  @State hasSGDBKey: boolean = false;
+  @State metadataBusy: boolean = false;
+  @State metadataMessage: string = '';
+  @State metadataAt: string = '';
+  @State artworkOpen: boolean = false;
+  @State artworkKind: string = SGDB_GRID;
+  @State artworkImages: SGDBImage[] = [];
+  @State artworkLoading: boolean = false;
+  @State artworkError: string = '';
   @StorageLink('library.revision') @Watch('onRevision') revision: number = 0;
 
   aboutToAppear(): void {
-    this.reload();
+    this.initialize();
+  }
+
+  private async initialize(): Promise<void> {
+    await this.reload();
+    await this.loadSteamState();
+  }
+
+  private async loadSteamState(): Promise<void> {
+    const context: common.Context = getContext(this) as common.Context;
+    this.hasSteamKey = await Credentials.loadSecret(SECRET_STEAM) !== null;
+    this.hasSGDBKey = await Credentials.loadSecret(SECRET_SGDB) !== null;
+    if (this.game !== null && this.game.source === 'steam') {
+      this.metadataAt = await SteamStore.metadataAt(context, this.gameId) ?? '';
+      this.refreshMetadataIfNeeded();
+    }
+  }
+
+  private openExternal(url: string): void {
+    const context: common.UIAbilityContext = getContext(this) as common.UIAbilityContext;
+    context.startAbility({ action: 'ohos.want.action.viewData', uri: url }).catch(() => {});
+  }
+
+  private async refreshMetadataIfNeeded(): Promise<void> {
+    if (this.game === null || this.game.source !== 'steam' || !this.hasSteamKey) {
+      return;
+    }
+    await this.refreshMetadata(false);
+  }
+
+  private async refreshMetadata(force: boolean): Promise<void> {
+    const game: Game | null = this.game;
+    if (game === null) {
+      return;
+    }
+    const context: common.Context = getContext(this) as common.Context;
+    const key: string | null = await Credentials.loadSecret(SECRET_STEAM);
+    if (key === null) {
+      this.metadataMessage = '先在设置里填写 Steam API Key';
+      return;
+    }
+    this.metadataBusy = true;
+    this.metadataMessage = '';
+    try {
+      const details = await SteamImportService.refreshMetadata(context, game.id, key, force);
+      if (details !== null) {
+        await this.reload();
+        this.metadataAt = await SteamStore.metadataAt(context, game.id) ?? '';
+        if (force) {
+          this.metadataMessage = '元数据已更新';
+        }
+        SyncService.requestSync(context);
+      }
+    } catch (error) {
+      if (force) {
+        this.metadataMessage = (error as Error).message;
+      }
+    } finally {
+      this.metadataBusy = false;
+    }
+  }
+
+  private async openArtwork(kind: string): Promise<void> {
+    this.artworkKind = kind;
+    this.artworkOpen = true;
+    this.artworkImages = [];
+    this.artworkError = '';
+    await this.loadArtwork(false);
+  }
+
+  private async loadArtwork(force: boolean): Promise<void> {
+    const game: Game | null = this.game;
+    if (game === null || game.sourceGameId === null) {
+      return;
+    }
+    const key: string | null = await Credentials.loadSecret(SECRET_SGDB);
+    if (key === null) {
+      this.artworkError = '先在设置里填写 SteamGridDB API Key';
+      return;
+    }
+    this.artworkLoading = true;
+    try {
+      const client: SteamGridDBClient = new SteamGridDBClient(key);
+      this.artworkImages = await client.images(game.sourceGameId, this.artworkKind, force);
+    } catch (error) {
+      this.artworkError = (error as Error).message;
+    } finally {
+      this.artworkLoading = false;
+    }
+  }
+
+  private async selectArtwork(image: SGDBImage): Promise<void> {
+    const game: Game | null = this.game;
+    if (game === null) {
+      return;
+    }
+    const context: common.Context = getContext(this) as common.Context;
+    try {
+      await ArtworkService.apply(context, game.id, this.artworkKind, image);
+      this.artworkOpen = false;
+      SyncService.requestSync(context);
+      SyncService.bumpLibrary();
+      await this.reload();
+    } catch (error) {
+      this.artworkError = (error as Error).message;
+    }
+  }
+
+  private async resetArtwork(): Promise<void> {
+    const game: Game | null = this.game;
+    if (game === null) {
+      return;
+    }
+    const context: common.Context = getContext(this) as common.Context;
+    await ArtworkService.reset(context, game.id);
+    this.artworkOpen = false;
+    SyncService.requestSync(context);
+    SyncService.bumpLibrary();
+    await this.reload();
   }
 
   onRevision(): void {
@@ -140,6 +278,9 @@ export struct GameDetailPage {
               this.overview(this.game)
             } else {
               this.records(this.game)
+            }
+            if (this.game.source === 'steam') {
+              this.steamCard(this.game)
             }
           }
           .width('100%')
@@ -327,6 +468,180 @@ export struct GameDetailPage {
         this.infoRow('导入时长', game.importedPlaytimeSeconds > 0
           ? formatCompactPlaytime(game.importedPlaytimeSeconds) : '—')
         this.infoRow('添加时间', CivilDate.formatFull(CivilDate.fromDate(new Date(Date.parse(game.createdAt)))))
+      }
+      .width('100%')
+    }
+  }
+
+  @Builder
+  steamCard(game: Game) {
+    SectionCard({ title: 'Steam' }) {
+      Column({ space: 10 }) {
+        if (game.sourceGameId !== null) {
+          Row({ space: 10 }) {
+            Text(`App ID ${game.sourceGameId}`)
+              .fontSize(11)
+              .fontColor(TEXT_TERTIARY)
+            Text('SteamDB')
+              .fontSize(11)
+              .fontColor(ACCENT)
+              .onClick(() => this.openExternal(`https://steamdb.info/app/${game.sourceGameId}/`))
+            Text('时长图表')
+              .fontSize(11)
+              .fontColor(ACCENT)
+              .onClick(() => this.openExternal(`https://steamdb.info/app/${game.sourceGameId}/charts/`))
+            Blank()
+            Button(this.metadataBusy ? '更新中…' : '刷新元数据')
+              .fontSize(10)
+              .height(28)
+              .backgroundColor('#F1EFF6')
+              .fontColor(ACCENT)
+              .enabled(!this.metadataBusy && this.hasSteamKey)
+              .onClick(() => this.refreshMetadata(true))
+          }
+          .width('100%')
+
+          if (this.metadataAt.length > 0) {
+            Text(`元数据更新于 ${formatTimestamp(this.metadataAt)}`)
+              .fontSize(10)
+              .fontColor(TEXT_TERTIARY)
+          }
+          if (this.metadataMessage.length > 0) {
+            Text(this.metadataMessage)
+              .fontSize(10)
+              .fontColor(TEXT_SECONDARY)
+          }
+
+          Row({ space: 8 }) {
+            Button('更换封面')
+              .fontSize(10)
+              .height(28)
+              .backgroundColor('#F1EFF6')
+              .fontColor(ACCENT)
+              .onClick(() => this.openArtwork(SGDB_GRID))
+            Button('更换横幅')
+              .fontSize(10)
+              .height(28)
+              .backgroundColor('#F1EFF6')
+              .fontColor(ACCENT)
+              .onClick(() => this.openArtwork(SGDB_HERO))
+            if (game.artworkAttribution !== null) {
+              Button('恢复官方图')
+                .fontSize(10)
+                .height(28)
+                .backgroundColor('#F1EFF6')
+                .fontColor(TEXT_SECONDARY)
+                .onClick(() => this.resetArtwork())
+            }
+            Blank()
+          }
+          .width('100%')
+
+          if (game.artworkAttribution !== null) {
+            Row({ space: 6 }) {
+              Text(game.artworkAttribution)
+                .fontSize(10)
+                .fontColor(TEXT_TERTIARY)
+              if (game.artworkSourceURL !== null) {
+                Text('来源')
+                  .fontSize(10)
+                  .fontColor(ACCENT)
+                  .onClick(() => this.openExternal(game.artworkSourceURL as string))
+              }
+            }
+          } else if (!this.hasSGDBKey) {
+            Text('在设置里填写 SteamGridDB API Key 可更换社区艺术图。')
+              .fontSize(10)
+              .fontColor(TEXT_TERTIARY)
+          }
+
+          if (this.artworkOpen) {
+            Column({ space: 8 }) {
+              Row({ space: 6 }) {
+                Button('封面')
+                  .fontSize(10)
+                  .height(28)
+                  .backgroundColor(this.artworkKind === SGDB_GRID ? ACCENT : '#F1EFF6')
+                  .fontColor(this.artworkKind === SGDB_GRID ? '#FFFFFF' : TEXT_SECONDARY)
+                  .onClick(() => this.openArtwork(SGDB_GRID))
+                Button('横幅')
+                  .fontSize(10)
+                  .height(28)
+                  .backgroundColor(this.artworkKind === SGDB_HERO ? ACCENT : '#F1EFF6')
+                  .fontColor(this.artworkKind === SGDB_HERO ? '#FFFFFF' : TEXT_SECONDARY)
+                  .onClick(() => this.openArtwork(SGDB_HERO))
+                Blank()
+                Button('关闭')
+                  .fontSize(10)
+                  .height(28)
+                  .backgroundColor('#F1EFF6')
+                  .fontColor(TEXT_SECONDARY)
+                  .onClick(() => {
+                    this.artworkOpen = false;
+                  })
+              }
+              .width('100%')
+
+              if (this.artworkLoading) {
+                Row({ space: 8 }) {
+                  LoadingProgress().width(18).height(18).color(ACCENT)
+                  Text('正在获取…').fontSize(10).fontColor(TEXT_SECONDARY)
+                }
+                .width('100%')
+              } else if (this.artworkError.length > 0) {
+                Column({ space: 6 }) {
+                  Text(this.artworkError)
+                    .fontSize(10)
+                    .fontColor('#A33B3B')
+                  Button('重试')
+                    .fontSize(10)
+                    .height(28)
+                    .backgroundColor('#F1EFF6')
+                    .fontColor(ACCENT)
+                    .onClick(() => this.loadArtwork(true))
+                }
+                .alignItems(HorizontalAlign.Start)
+                .width('100%')
+              } else if (this.artworkImages.length === 0) {
+                Text('SteamGridDB 还没有这张游戏的艺术图。')
+                  .fontSize(10)
+                  .fontColor(TEXT_TERTIARY)
+              } else {
+                Scroll() {
+                  Row({ space: 8 }) {
+                    ForEach(this.artworkImages, (image: SGDBImage) => {
+                      Column({ space: 3 }) {
+                        Image(previewURL(image))
+                          .width(this.artworkKind === SGDB_GRID ? 92 : 150)
+                          .height(this.artworkKind === SGDB_GRID ? 138 : 80)
+                          .objectFit(ImageFit.Cover)
+                          .borderRadius(8)
+                        if (image.author !== undefined && image.author.name !== undefined) {
+                          Text(image.author.name)
+                            .fontSize(9)
+                            .fontColor(TEXT_TERTIARY)
+                            .maxLines(1)
+                        }
+                      }
+                      .onClick(() => this.selectArtwork(image))
+                    }, (image: SGDBImage) => `${image.id}`)
+                  }
+                }
+                .scrollable(ScrollDirection.Horizontal)
+                .scrollBar(BarState.Off)
+                .width('100%')
+              }
+            }
+            .width('100%')
+            .padding(10)
+            .backgroundColor('#FBFAFD')
+            .borderRadius(10)
+          }
+        }
+
+        Text('Steam 不提供历史逐次会话：导入的累计时长只计入总览，不会生成游玩日期。')
+          .fontSize(10)
+          .fontColor(TEXT_TERTIARY)
       }
       .width('100%')
     }

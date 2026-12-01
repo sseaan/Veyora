@@ -1,0 +1,40 @@
+{
+  "1145360": {
+    "data": {
+      "genres": [
+        {
+          "description": "Action",
+          "id": "1"
+        },
+        {
+          "description": "Adventure",
+          "id": "25"
+        }
+      ],
+      "header_image": "https://cdn.cloudflare.steamstatic.com/steam/apps/1145360/header.jpg",
+      "name": "Hades",
+      "release_date": {
+        "coming_soon": false,
+        "date": "17 Sep, 2020"
+      },
+      "type": "game"
+    },
+    "success": true
+  },
+  "391540": {
+    "data": {
+      "genres": [],
+      "header_image": "https://cdn.cloudflare.steamstatic.com/steam/apps/391540/header.jpg",
+      "name": "Undertale",
+      "release_date": {
+        "coming_soon": false,
+        "date": "2020 年 9 月 15 日"
+      },
+      "type": "game"
+    },
+    "success": true
+  },
+  "999999": {
+    "success": false
+  }
+}

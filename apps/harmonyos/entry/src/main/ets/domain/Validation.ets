@@ -277,7 +277,8 @@ function validateGameField(field: string, text: string): string | null {
     const value: number | null = decodeNumber(text);
     return value !== null && value >= 0 ? null : '必须是非负整数';
   }
-  if (field === 'coverURL') {
+  if (field === 'coverURL' || field === 'coverArtURL' || field === 'heroArtURL' ||
+    field === 'artworkSourceURL') {
     if (text === 'null') {
       return null;
     }
@@ -285,7 +286,20 @@ function validateGameField(field: string, text: string): string | null {
     if (value === null) {
       return '必须是字符串或 null';
     }
+    if (value.length > 2048) {
+      return '过长';
+    }
     return value.startsWith('https://') || value.startsWith('http://') ? null : '必须是 http(s) URL';
+  }
+  if (field === 'artworkAttribution') {
+    if (text === 'null') {
+      return null;
+    }
+    const value: string | null = decodeNullableString(text);
+    if (value === null) {
+      return '必须是字符串或 null';
+    }
+    return value.length <= 200 ? null : '最多 200 个字符';
   }
   if (field === 'notes') {
     if (text === 'null') {

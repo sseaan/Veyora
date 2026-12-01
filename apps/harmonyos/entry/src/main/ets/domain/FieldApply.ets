@@ -18,6 +18,18 @@ export function applyGameField(game: Game, field: string, text: string): void {
     case 'coverURL':
       game.coverURL = stringValue;
       break;
+    case 'coverArtURL':
+      game.coverArtURL = stringValue;
+      break;
+    case 'heroArtURL':
+      game.heroArtURL = stringValue;
+      break;
+    case 'artworkAttribution':
+      game.artworkAttribution = stringValue;
+      break;
+    case 'artworkSourceURL':
+      game.artworkSourceURL = stringValue;
+      break;
     case 'platformNames':
       game.platformNames = decodeStringArray(text);
       break;

@@ -5,6 +5,10 @@
   "title": "Hades",
   "normalizedTitle": "hades",
   "coverURL": "https://media.steampowered.com/steamcommunity/public/images/apps/1145360/abc.jpg",
+  "coverArtURL": null,
+  "heroArtURL": null,
+  "artworkAttribution": null,
+  "artworkSourceURL": null,
   "platformNames": [
     "Steam"
   ],

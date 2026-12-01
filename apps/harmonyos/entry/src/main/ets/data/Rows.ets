@@ -57,6 +57,10 @@ export function gameRecordFromResult(result: relationalStore.ResultSet): EntityR
   fields['title'] = encodeString(stringAt(result, 'title') ?? '');
   fields['normalizedTitle'] = encodeString(stringAt(result, 'normalized_title') ?? '');
   fields['coverURL'] = encodeNullableString(stringAt(result, 'cover_url'));
+  fields['coverArtURL'] = encodeNullableString(stringAt(result, 'cover_art_url'));
+  fields['heroArtURL'] = encodeNullableString(stringAt(result, 'hero_art_url'));
+  fields['artworkAttribution'] = encodeNullableString(stringAt(result, 'artwork_attribution'));
+  fields['artworkSourceURL'] = encodeNullableString(stringAt(result, 'artwork_source_url'));
   fields['platformNames'] = JSON.stringify(parseArray(stringAt(result, 'platform_names'), 'platformNames'));
   fields['status'] = encodeString(stringAt(result, 'status') ?? 'backlog');
   fields['rating'] = encodeNumber(numberAt(result, 'rating'));
@@ -137,6 +141,10 @@ export async function saveGame(
     'title': game.title,
     'normalized_title': game.normalizedTitle,
     'cover_url': game.coverURL,
+    'cover_art_url': game.coverArtURL,
+    'hero_art_url': game.heroArtURL,
+    'artwork_attribution': game.artworkAttribution,
+    'artwork_source_url': game.artworkSourceURL,
     'platform_names': platformNames,
     'status': game.status,
     'rating': game.rating,
