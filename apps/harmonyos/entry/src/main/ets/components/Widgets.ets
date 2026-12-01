@@ -286,6 +286,7 @@ export struct GameCoverCard {
 export struct StatTile {
   @Prop label: string = '';
   @Prop value: string = '';
+  @Prop detail: string = '';
 
   build() {
     Column({ space: 5 }) {
@@ -298,6 +299,12 @@ export struct StatTile {
         .fontColor('#1C1B22')
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
+      if (this.detail.length > 0) {
+        Text(this.detail)
+          .fontSize(9)
+          .fontColor(TEXT_TERTIARY)
+          .maxLines(2)
+      }
     }
     .alignItems(HorizontalAlign.Start)
     .layoutWeight(1)
