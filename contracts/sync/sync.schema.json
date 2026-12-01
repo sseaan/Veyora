@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://veyora.dev/contracts/sync/sync.schema.json",
+  "title": "Veyora sync request and response envelopes",
+  "description": "The same envelopes are used by the HTTP server and, after encryption, as the body of S3/WebDAV change blocks.",
+  "$defs": {
+    "batch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "deviceId", "operations"],
+      "properties": {
+        "schemaVersion": { "type": "integer", "const": 1 },
+        "deviceId": { "$ref": "https://veyora.dev/contracts/common.schema.json#/$defs/deviceId" },
+        "operations": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1000,
+          "items": { "$ref": "https://veyora.dev/contracts/sync/change-operation.schema.json" }
+        }
+      },
+      "x-veyora-note": "Operations must share the batch deviceId, have strictly increasing sequence numbers, and unique opIds."
+    },
+    "pushRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "deviceId", "operations"],
+      "properties": {
+        "schemaVersion": { "type": "integer", "const": 1 },
+        "deviceId": { "$ref": "https://veyora.dev/contracts/common.schema.json#/$defs/deviceId" },
+        "operations": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1000,
+          "items": { "$ref": "https://veyora.dev/contracts/sync/change-operation.schema.json" }
+        },
+        "device": { "$ref": "https://veyora.dev/contracts/sync/device.schema.json" }
+      }
+    },
+    "pushResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["accepted", "duplicates", "rejected", "cursor"],
+      "properties": {
+        "accepted": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["opId", "sequence"],
+            "properties": {
+              "opId": { "$ref": "https://veyora.dev/contracts/common.schema.json#/$defs/uuid" },
+              "sequence": { "type": "integer", "minimum": 1 }
+            }
+          }
+        },
+        "duplicates": {
+          "type": "array",
+          "items": { "$ref": "https://veyora.dev/contracts/common.schema.json#/$defs/uuid" },
+          "description": "opIds already stored. Duplicates are success, not failure."
+        },
+        "rejected": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["opId", "code", "message"],
+            "properties": {
+              "opId": { "$ref": "https://veyora.dev/contracts/common.schema.json#/$defs/uuid" },
+              "code": { "$ref": "https://veyora.dev/contracts/common.schema.json#/$defs/errorCode" },
+              "message": { "type": "string" }
+            }
+          }
+        },
+        "cursor": { "$ref": "https://veyora.dev/contracts/common.schema.json#/$defs/syncCursor" }
+      }
+    },
+    "pullRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "deviceId", "cursor"],
+      "properties": {
+        "schemaVersion": { "type": "integer", "const": 1 },
+        "deviceId": { "$ref": "https://veyora.dev/contracts/common.schema.json#/$defs/deviceId" },
+        "cursor": { "$ref": "https://veyora.dev/contracts/common.schema.json#/$defs/syncCursor" },
+        "resume": {
+          "type": "string",
+          "description": "Opaque transport continuation token from the previous pull. Only an optimisation: correctness comes from the vector cursor, so a client may drop it at any time."
+        },
+        "limit": { "type": "integer", "minimum": 1, "maximum": 5000 },
+        "includeOwn": {
+          "type": "boolean",
+          "default": false,
+          "description": "Include operations authored by the requesting device. Off by default: a device already has them locally, and a restoring device uses includeOwn=true."
+        }
+      }
+    },
+    "pullResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["operations", "cursor", "resume", "hasMore", "devices"],
+      "properties": {
+        "operations": {
+          "type": "array",
+          "items": { "$ref": "https://veyora.dev/contracts/sync/change-operation.schema.json" }
+        },
+        "cursor": {
+          "$ref": "https://veyora.dev/contracts/common.schema.json#/$defs/syncCursor",
+          "description": "Cursor after applying the returned operations. Persist it only after the batch is committed locally."
+        },
+        "resume": { "type": "string" },
+        "hasMore": { "type": "boolean" },
+        "devices": {
+          "type": "array",
+          "items": { "$ref": "https://veyora.dev/contracts/sync/device.schema.json" }
+        }
+      }
+    },
+    "statusResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "cursor", "operationCount", "tombstoneCount", "devices"],
+      "properties": {
+        "schemaVersion": { "type": "integer", "const": 1 },
+        "cursor": { "$ref": "https://veyora.dev/contracts/common.schema.json#/$defs/syncCursor" },
+        "operationCount": { "type": "integer", "minimum": 0 },
+        "tombstoneCount": { "type": "integer", "minimum": 0 },
+        "devices": {
+          "type": "array",
+          "items": { "$ref": "https://veyora.dev/contracts/sync/device.schema.json" }
+        },
+        "serverTime": { "$ref": "https://veyora.dev/contracts/common.schema.json#/$defs/timestamp" }
+      }
+    }
+  }
+}

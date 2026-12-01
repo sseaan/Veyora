@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://veyora.dev/contracts/sync/device.schema.json",
+  "title": "Device",
+  "description": "A client installation registered with a sync backend.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["deviceId", "displayName", "platform", "lastSeenAt"],
+  "properties": {
+    "deviceId": { "$ref": "https://veyora.dev/contracts/common.schema.json#/$defs/deviceId" },
+    "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "platform": { "type": "string", "enum": ["macos", "harmonyos"] },
+    "lastSeenAt": { "$ref": "https://veyora.dev/contracts/common.schema.json#/$defs/timestamp" }
+  }
+}

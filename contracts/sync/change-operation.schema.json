@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://veyora.dev/contracts/sync/change-operation.schema.json",
+  "title": "ChangeOperation",
+  "description": "One idempotent unit of sync work. Operations are authored offline, consumed in per-device sequence order, and applied field by field.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "opId", "deviceId", "sequence", "entityType", "entityId", "operation",
+    "payload", "fieldVersions", "createdAt", "schemaVersion"
+  ],
+  "properties": {
+    "opId": {
+      "$ref": "https://veyora.dev/contracts/common.schema.json#/$defs/uuid",
+      "description": "Idempotency key. Re-uploading the same opId must never apply twice."
+    },
+    "deviceId": { "$ref": "https://veyora.dev/contracts/common.schema.json#/$defs/deviceId" },
+    "sequence": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Per-device monotonically increasing counter starting at 1. Cursors are per-device high-water marks of this value."
+    },
+    "entityType": { "type": "string", "enum": ["game", "playSession"] },
+    "entityId": { "$ref": "https://veyora.dev/contracts/common.schema.json#/$defs/uuid" },
+    "operation": {
+      "type": "string",
+      "enum": ["create", "update", "delete"],
+      "description": "A delete op carries no payload: the tombstone value is the op's createdAt and its version stamp is {deviceId, sequence}."
+    },
+    "payload": { "$ref": "https://veyora.dev/contracts/common.schema.json#/$defs/payload" },
+    "fieldVersions": { "$ref": "https://veyora.dev/contracts/common.schema.json#/$defs/fieldVersions" },
+    "createdAt": { "$ref": "https://veyora.dev/contracts/common.schema.json#/$defs/timestamp" },
+    "schemaVersion": { "type": "integer", "const": 1 }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "operation": { "const": "delete" } }, "required": ["operation"] },
+      "then": {
+        "properties": {
+          "payload": { "maxProperties": 0 },
+          "fieldVersions": { "maxProperties": 0 }
+        }
+      },
+      "else": { "properties": { "payload": { "minProperties": 1 } } }
+    },
+    {
+      "if": {
+        "properties": {
+          "operation": { "enum": ["create", "update"] },
+          "entityType": { "const": "game" }
+        },
+        "required": ["operation", "entityType"]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "propertyNames": {
+              "enum": [
+                "source", "sourceGameId", "title", "normalizedTitle", "coverURL",
+                "platformNames", "status", "rating", "tags", "genres",
+                "releaseYear", "startedAt", "completedAt",
+                "importedPlaytimeSeconds", "deletedAt"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "operation": { "enum": ["create", "update"] },
+          "entityType": { "const": "playSession" }
+        },
+        "required": ["operation", "entityType"]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "propertyNames": {
+              "enum": [
+                "gameId", "playedOn", "startedAt", "endedAt",
+                "durationSeconds", "platformName", "note", "deletedAt"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "Every payload field needs a version stamp authored by the same device, with a counter no greater than the operation sequence.",
+      "x-veyora-note": "Enforced by domain.ChangeOperation.Validate: for each payload key k, fieldVersions[k] exists, fieldVersions[k].deviceId == deviceId and fieldVersions[k].counter <= sequence."
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://veyora.dev/contracts/sync/conflict-record.schema.json",
+  "title": "ConflictRecord",
+  "description": "Preserves the losing side of a concurrent field edit so the user can review or restore it. Stored locally only; never uploaded.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id", "entityType", "entityId", "field", "localValue", "remoteValue",
+    "winner", "localVersion", "remoteVersion", "resolution", "createdAt"
+  ],
+  "properties": {
+    "id": { "$ref": "https://veyora.dev/contracts/common.schema.json#/$defs/uuid" },
+    "entityType": { "type": "string", "enum": ["game", "playSession"] },
+    "entityId": { "$ref": "https://veyora.dev/contracts/common.schema.json#/$defs/uuid" },
+    "field": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "localValue": {
+      "description": "The value the local record held before the remote operation was merged. Null when the field was absent."
+    },
+    "remoteValue": {
+      "description": "The value carried by the incoming operation."
+    },
+    "winner": {
+      "type": "string",
+      "enum": ["local", "remote"],
+      "description": "Which side the deterministic field order selected. 'local' means the incoming value was rejected."
+    },
+    "localVersion": { "$ref": "https://veyora.dev/contracts/common.schema.json#/$defs/versionStamp" },
+    "remoteVersion": { "$ref": "https://veyora.dev/contracts/common.schema.json#/$defs/versionStamp" },
+    "resolution": {
+      "type": "string",
+      "enum": ["unresolved", "keptLocal", "keptRemote", "merged"]
+    },
+    "createdAt": { "$ref": "https://veyora.dev/contracts/common.schema.json#/$defs/timestamp" }
+  }
+}

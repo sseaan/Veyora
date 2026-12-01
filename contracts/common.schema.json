@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://veyora.dev/contracts/common.schema.json",
+  "title": "Veyora shared scalar types",
+  "description": "Scalar and meta types referenced by every Veyora contract. Clients must implement these exactly; the Go reference implementation lives in internal/domain.",
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "description": "RFC 4122 version 4 UUID in canonical lowercase form. Generated on the client so records can be created offline; the server never assigns ids.",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "date": {
+      "type": "string",
+      "description": "Civil date with no time zone. Play dates are civil dates so a session never moves to another day when devices disagree about time zones.",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+      "format": "date"
+    },
+    "timestamp": {
+      "type": "string",
+      "description": "RFC 3339 instant in UTC, always with a trailing Z and no fractional seconds unless needed. Clients store instants, users see civil dates.",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$"
+    },
+    "deviceId": {
+      "$ref": "#/$defs/uuid",
+      "description": "Stable identifier of one installation, generated on first launch."
+    },
+    "versionStamp": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["deviceId", "counter"],
+      "properties": {
+        "deviceId": { "$ref": "#/$defs/deviceId" },
+        "counter": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Lamport counter. Every synced write consumes one tick."
+        }
+      },
+      "description": "Per-field logical version. Ordering: larger counter wins; on equal counters the lexicographically larger deviceId wins. Equal counters from different devices are treated as concurrent edits and produce a ConflictRecord for the losing value."
+    },
+    "fieldVersions": {
+      "type": "object",
+      "description": "Field name -> version stamp for the write that produced the current value. A field missing here loses to any incoming stamp.",
+      "propertyNames": { "type": "string", "minLength": 1, "maxLength": 64 },
+      "additionalProperties": { "$ref": "#/$defs/versionStamp" }
+    },
+    "syncCursor": {
+      "type": "object",
+      "description": "Per-device high-water marks of applied sequences. The same cursor shape is used by the HTTP server, S3 and WebDAV so transports stay interchangeable.",
+      "propertyNames": { "$ref": "#/$defs/uuid" },
+      "additionalProperties": { "type": "integer", "minimum": 0 }
+    },
+    "payload": {
+      "type": "object",
+      "description": "Sparse field map of changed values. Explicit null clears an optional field. Only fields listed in the entity contract may appear.",
+      "propertyNames": { "type": "string", "minLength": 1, "maxLength": 64 },
+      "additionalProperties": true
+    },
+    "errorCode": {
+      "type": "string",
+      "enum": [
+        "unauthorized",
+        "forbidden",
+        "not_found",
+        "invalid_request",
+        "validation_failed",
+        "schema_unsupported",
+        "sequence_conflict",
+        "batch_too_large",
+        "rate_limited",
+        "conflict",
+        "cursor_stale",
+        "internal_error",
+        "unavailable",
+        "decryption_failed",
+        "integrity_failed",
+        "precondition_failed",
+        "already_exists"
+      ]
+    },
+    "error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message"],
+      "properties": {
+        "code": { "$ref": "#/$defs/errorCode" },
+        "message": { "type": "string" },
+        "fields": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "retryable": { "type": "boolean" }
+      }
+    }
+  }
+}

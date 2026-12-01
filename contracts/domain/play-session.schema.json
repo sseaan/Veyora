@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://veyora.dev/contracts/domain/play-session.schema.json",
+  "title": "PlaySession",
+  "description": "One manually recorded play sitting. Sessions are the only source of date-aware playtime: an imported platform total never creates a session.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id", "gameId", "playedOn", "startedAt", "endedAt", "durationSeconds",
+    "platformName", "note", "createdAt", "updatedAt", "deletedAt", "fieldVersions"
+  ],
+  "properties": {
+    "id": { "$ref": "https://veyora.dev/contracts/common.schema.json#/$defs/uuid" },
+    "gameId": {
+      "$ref": "https://veyora.dev/contracts/common.schema.json#/$defs/uuid",
+      "description": "Must reference a game. Deleting a game tombstones the game but keeps its sessions and the relation recoverable."
+    },
+    "playedOn": {
+      "$ref": "https://veyora.dev/contracts/common.schema.json#/$defs/date",
+      "description": "Civil date the session is attributed to. When a session crosses midnight this is the start date."
+    },
+    "startedAt": {
+      "anyOf": [
+        { "type": "null" },
+        { "$ref": "https://veyora.dev/contracts/common.schema.json#/$defs/timestamp" }
+      ],
+      "description": "Optional exact start instant."
+    },
+    "endedAt": {
+      "anyOf": [
+        { "type": "null" },
+        { "$ref": "https://veyora.dev/contracts/common.schema.json#/$defs/timestamp" }
+      ],
+      "description": "Optional exact end instant. Must be after startedAt and requires startedAt."
+    },
+    "durationSeconds": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 604800,
+      "description": "Authoritative length. Must be positive; capped at seven days to catch unit typos."
+    },
+    "platformName": {
+      "type": ["string", "null"],
+      "maxLength": 64,
+      "description": "Optional platform override for this session. Null means inherit the game's primary platform in statistics."
+    },
+    "note": { "type": ["string", "null"], "maxLength": 2000 },
+    "createdAt": { "$ref": "https://veyora.dev/contracts/common.schema.json#/$defs/timestamp" },
+    "updatedAt": { "$ref": "https://veyora.dev/contracts/common.schema.json#/$defs/timestamp" },
+    "deletedAt": {
+      "anyOf": [
+        { "type": "null" },
+        { "$ref": "https://veyora.dev/contracts/common.schema.json#/$defs/timestamp" }
+      ]
+    },
+    "fieldVersions": {
+      "$ref": "https://veyora.dev/contracts/common.schema.json#/$defs/fieldVersions"
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "endedAt": { "type": "string" } }, "required": ["endedAt"] },
+      "then": { "properties": { "startedAt": { "type": "string" } } },
+      "x-veyora-note": "endedAt requires startedAt, and endedAt must be later than startedAt; the comparison is enforced by clients and the Go validator."
+    }
+  ]
+}

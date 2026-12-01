@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://veyora.dev/contracts/domain/game.schema.json",
+  "title": "Game",
+  "description": "A game in the library. This is the materialized record shape used by snapshots, fixtures and full-entity export. Change operations carry only the mutated fields.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id", "source", "sourceGameId", "title", "normalizedTitle", "coverURL",
+    "platformNames", "status", "rating", "tags", "genres", "releaseYear",
+    "startedAt", "completedAt", "importedPlaytimeSeconds", "createdAt",
+    "updatedAt", "deletedAt", "fieldVersions"
+  ],
+  "properties": {
+    "id": { "$ref": "https://veyora.dev/contracts/common.schema.json#/$defs/uuid" },
+    "source": {
+      "type": "string",
+      "enum": ["local", "steam"],
+      "description": "Where the record came from. Only 'steam' records may carry imported playtime."
+    },
+    "sourceGameId": {
+      "type": ["string", "null"],
+      "maxLength": 64,
+      "description": "Platform identifier. Required for steam, null for local. (source, sourceGameId) is the stable import dedupe key."
+    },
+    "title": { "type": "string", "minLength": 1, "maxLength": 300 },
+    "normalizedTitle": {
+      "type": "string",
+      "description": "Derived: trim, Unicode lowercase, collapse whitespace runs to one ASCII space. Clients recompute it and must never let a remote op set a value that disagrees with the title."
+    },
+    "coverURL": {
+      "type": ["string", "null"],
+      "maxLength": 2048,
+      "pattern": "^https?://"
+    },
+    "platformNames": {
+      "type": "array",
+      "maxItems": 16,
+      "items": { "type": "string", "minLength": 1, "maxLength": 64 },
+      "description": "At least one platform. The first entry is the primary platform used for platform rankings."
+    },
+    "status": {
+      "type": "string",
+      "enum": ["backlog", "playing", "completed", "paused", "dropped"],
+      "description": "Imported games always start as 'backlog'."
+    },
+    "rating": {
+      "description": "0..10 in half steps; null when unrated.",
+      "anyOf": [
+        { "type": "null" },
+        { "type": "number", "minimum": 0, "maximum": 10, "multipleOf": 0.5 }
+      ]
+    },
+    "tags": {
+      "type": "array",
+      "maxItems": 64,
+      "items": { "type": "string", "minLength": 1, "maxLength": 64 },
+      "description": "Canonical form is deduplicated and sorted."
+    },
+    "genres": {
+      "type": "array",
+      "maxItems": 64,
+      "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+    },
+    "releaseYear": {
+      "anyOf": [
+        { "type": "null" },
+        { "type": "integer", "minimum": 1950, "maximum": 2200 }
+      ]
+    },
+    "startedAt": {
+      "description": "Civil date (YYYY-MM-DD), null when unknown.",
+      "anyOf": [
+        { "type": "null" },
+        { "$ref": "https://veyora.dev/contracts/common.schema.json#/$defs/date" }
+      ]
+    },
+    "completedAt": {
+      "anyOf": [
+        { "type": "null" },
+        { "$ref": "https://veyora.dev/contracts/common.schema.json#/$defs/date" }
+      ]
+    },
+    "importedPlaytimeSeconds": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Platform-reported total. Never merged into date-based statistics and never converted into sessions."
+    },
+    "createdAt": { "$ref": "https://veyora.dev/contracts/common.schema.json#/$defs/timestamp" },
+    "updatedAt": { "$ref": "https://veyora.dev/contracts/common.schema.json#/$defs/timestamp" },
+    "deletedAt": {
+      "description": "Tombstone timestamp. Null means live. Deleting never physically removes the row.",
+      "anyOf": [
+        { "type": "null" },
+        { "$ref": "https://veyora.dev/contracts/common.schema.json#/$defs/timestamp" }
+      ]
+    },
+    "fieldVersions": {
+      "$ref": "https://veyora.dev/contracts/common.schema.json#/$defs/fieldVersions"
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "source": { "const": "steam" } }, "required": ["source"] },
+      "then": { "properties": { "sourceGameId": { "type": "string", "minLength": 1 } } },
+      "else": { "properties": { "sourceGameId": { "type": "null" } } }
+    },
+    {
+      "if": { "properties": { "status": { "const": "completed" } }, "required": ["status"] },
+      "then": { "properties": { "completedAt": { "type": "string" } } }
+    },
+    {
+      "if": {
+        "properties": {
+          "startedAt": { "type": "string" },
+          "completedAt": { "type": "string" }
+        },
+        "required": ["startedAt", "completedAt"]
+      },
+      "then": {
+        "properties": {
+          "completedAt": { "format": "date", "x-veyora-min": "startedAt" }
+        },
+        "x-veyora-note": "completedAt must not be earlier than startedAt; JSON Schema cannot express field comparisons, so clients and the Go validator enforce it."
+      }
+    },
+    {
+      "if": { "properties": { "source": { "const": "local" } }, "required": ["source"] },
+      "then": { "properties": { "importedPlaytimeSeconds": { "const": 0 } } }
+    }
+  ]
+}
