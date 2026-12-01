@@ -1,0 +1,306 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to build, e.g. v1.0.0"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  meta:
+    name: Resolve version
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - name: Resolve tag
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          if [ -z "$TAG" ]; then
+            echo "a tag is required" >&2
+            exit 1
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+          echo "Releasing ${TAG}"
+
+  go:
+    name: Build sync server binaries
+    needs: meta
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.meta.outputs.tag }}
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Test
+        run: go test ./...
+
+      - name: Build binaries
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist/go
+          for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
+            GOOS="${target%/*}"
+            GOARCH="${target#*/}"
+            NAME="veyora-server-${VERSION}-${GOOS}-${GOARCH}"
+            CGO_ENABLED=0 GOOS="${GOOS}" GOARCH="${GOARCH}" \
+              go build -trimpath -ldflags="-s -w" -o "dist/go/${NAME}" ./services/sync-server
+            tar -C dist/go -czf "dist/go/${NAME}.tar.gz" "${NAME}"
+            rm "dist/go/${NAME}"
+          done
+          ls -la dist/go
+
+      - name: Upload server binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: veyora-go
+          path: dist/go/*
+          retention-days: 7
+
+  macos:
+    name: Build macOS app
+    needs: meta
+    runs-on: macos-26
+    defaults:
+      run:
+        working-directory: apps/macos
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.meta.outputs.tag }}
+
+      - name: Select newest Xcode
+        run: |
+          XCODE="$(find /Applications -maxdepth 1 -name 'Xcode*.app' | sort -V | tail -1)"
+          if [ -n "$XCODE" ]; then
+            sudo xcode-select -s "$XCODE"
+          fi
+          xcodebuild -version
+
+      - name: Test core package
+        run: swift test
+
+      - name: Build app bundle
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: ./Scripts/build-app.sh
+
+      - name: Package zip and dmg
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          ditto -c -k --sequesterRsrc --keepParent build/Veyora.app "dist/Veyora-${VERSION}-macos.zip"
+
+          STAGE="$RUNNER_TEMP/veyora-dmg"
+          rm -rf "$STAGE"
+          mkdir -p "$STAGE"
+          ditto build/Veyora.app "$STAGE/Veyora.app"
+          ln -s /Applications "$STAGE/Applications"
+          hdiutil create -volname "Veyora ${VERSION}" -srcfolder "$STAGE" \
+            -ov -format UDZO "dist/Veyora-${VERSION}-macos.dmg" >/dev/null
+
+          ls -la dist
+
+      - name: Upload macOS app
+        uses: actions/upload-artifact@v4
+        with:
+          name: veyora-macos
+          path: apps/macos/dist/*
+          retention-days: 7
+
+  harmonyos:
+    name: Build HarmonyOS HAP
+    needs: meta
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/harmonyos
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.meta.outputs.tag }}
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1-mesa-dev
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Set up HarmonyOS SDK
+        uses: ErBWs/setup-ohos@v2
+        with:
+          version: 26.0.0.821
+          cache: true
+
+      - name: Align SDK model for CI
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          path = Path("build-profile.json5")
+          data = json.loads(path.read_text())
+          for product in data.get("app", {}).get("products", []):
+              product.pop("signingConfig", None)
+              if product.get("targetSdkVersion") == "26.0.1":
+                  product["targetSdkVersion"] = "26.0.0"
+          data.get("app", {}).pop("signingConfigs", None)
+          path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+
+          for name in ["hvigor/hvigor-config.json5", "oh-package.json5"]:
+              file = Path(name)
+              text = file.read_text()
+              text = text.replace('"modelVersion": "26.0.1"', '"modelVersion": "26.0.0"')
+              file.write_text(text)
+          PY
+
+      - name: Build unsigned release HAP
+        run: |
+          hvigorw assembleHap --mode module \
+            -p product=default \
+            -p buildMode=release \
+            --no-daemon
+
+      - name: Package HAP
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp entry/build/default/outputs/default/entry-default-unsigned.hap \
+            "dist/Veyora-${VERSION}-harmonyos-unsigned.hap"
+          ls -la dist
+
+      - name: Upload HAP
+        uses: actions/upload-artifact@v4
+        with:
+          name: veyora-harmonyos
+          path: apps/harmonyos/dist/*
+          retention-days: 7
+
+  publish:
+    name: Publish GitHub Release
+    needs: [meta, go, macos, harmonyos]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.meta.outputs.tag }}
+          fetch-depth: 0
+
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: veyora-*
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums and release notes
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
+          TAG: ${{ needs.meta.outputs.tag }}
+        run: |
+          set -euo pipefail
+          cd dist
+          find . -maxdepth 1 -type f ! -name SHA256SUMS.txt -print0 \
+            | sort -z | xargs -0 sha256sum > SHA256SUMS.txt
+          cd ..
+
+          {
+            echo "## Veyora ${VERSION}"
+            echo
+            echo "macOS 26+ / HarmonyOS 6.1.0（API 23）+ / 自部署 Go 同步服务。"
+            echo
+            echo "### 下载"
+            echo
+            echo "| 文件 | 平台 | 说明 |"
+            echo "| --- | --- | --- |"
+            echo "| \`Veyora-${VERSION}-macos.zip\` | macOS | 解压后运行；本地优先，首次启动可在设置中配置同步 |"
+            echo "| \`Veyora-${VERSION}-macos.dmg\` | macOS | 打开后拖入「应用程序」 |"
+            echo "| \`Veyora-${VERSION}-harmonyos-unsigned.hap\` | HarmonyOS | **未签名**；请用 DevEco 自动签名或自己的调试证书重新签名后安装 |"
+            echo "| \`veyora-server-${VERSION}-*.tar.gz\` | Linux / macOS | 自部署同步服务（amd64 / arm64） |"
+            echo "| \`SHA256SUMS.txt\` | — | 所有制品的 SHA-256 |"
+            echo
+            echo "### 安装说明"
+            echo
+            echo "- **macOS**：应用为 ad-hoc 签名、未公证；首次启动请右键 → 打开。若提示已损坏，请在「系统设置 → 隐私与安全性」中允许，或执行 \`xattr -dr com.apple.quarantine /Applications/Veyora.app\`。"
+            echo "- **HarmonyOS**：仓库不包含签名材料；在 DevEco Studio 配置自动签名后安装。未签名 HAP 只能用于本地构建验证。"
+            echo "- **Go 服务**：\`tar xzf veyora-server-*.tar.gz\` 后按 \`docs/deployment.md\` 初始化令牌与 TLS。"
+            echo
+            echo "### 已知限制"
+            echo
+            echo "Steam 不提供历史逐次会话；SteamGridDB 为可选第三方服务；S3/WebDAV 同步口令遗失后远端数据无法恢复；未公证/未签名的构建需要用户手动放行。完整列表见 \`docs/release.md\`。"
+            echo
+            echo "---"
+            echo
+            echo "<details><summary>本次变更</summary>"
+            echo
+            awk -v ver="${VERSION}" 'index($0, "## " ver) == 1 { flag=1; next } /^## / { flag=0 } flag' CHANGELOG.md
+            echo
+            echo "</details>"
+          } > release-notes.md
+
+      - name: Publish
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.meta.outputs.tag }}
+          name: Veyora ${{ needs.meta.outputs.version }}
+          body_path: release-notes.md
+          files: |
+            dist/Veyora-${{ needs.meta.outputs.version }}-macos.zip
+            dist/Veyora-${{ needs.meta.outputs.version }}-macos.dmg
+            dist/Veyora-${{ needs.meta.outputs.version }}-harmonyos-unsigned.hap
+            dist/veyora-server-${{ needs.meta.outputs.version }}-linux-amd64.tar.gz
+            dist/veyora-server-${{ needs.meta.outputs.version }}-linux-arm64.tar.gz
+            dist/veyora-server-${{ needs.meta.outputs.version }}-darwin-amd64.tar.gz
+            dist/veyora-server-${{ needs.meta.outputs.version }}-darwin-arm64.tar.gz
+            dist/SHA256SUMS.txt
+          fail_on_unmatched_files: true
+          generate_release_notes: false
+          make_latest: true
