@@ -58,9 +58,17 @@ type Game struct {
 	SourceGameID    *string    `json:"sourceGameId"`
 	Title           string     `json:"title"`
 	NormalizedTitle string     `json:"normalizedTitle"`
-	CoverURL        *string    `json:"coverURL"`
-	PlatformNames   []string   `json:"platformNames"`
-	Status          GameStatus `json:"status"`
+	// CoverURL is the artwork supplied by the import source (Steam). The
+	// Artwork* fields below are user choices and take precedence over it.
+	CoverURL    *string `json:"coverURL"`
+	CoverArtURL *string `json:"coverArtURL"`
+	HeroArtURL  *string `json:"heroArtURL"`
+	// ArtworkAttribution names the provider and author, e.g.
+	// "SteamGridDB · someartist". ArtworkSourceURL points at the asset page.
+	ArtworkAttribution *string    `json:"artworkAttribution"`
+	ArtworkSourceURL   *string    `json:"artworkSourceURL"`
+	PlatformNames      []string   `json:"platformNames"`
+	Status             GameStatus `json:"status"`
 	// Rating is 0..10 in half steps. Null means unrated.
 	Rating      *float64 `json:"rating"`
 	Tags        []string `json:"tags"`
@@ -84,6 +92,7 @@ type Game struct {
 // GameFieldNames lists every mutable field that can appear in a change payload.
 var GameFieldNames = []string{
 	"source", "sourceGameId", "title", "normalizedTitle", "coverURL",
+	"coverArtURL", "heroArtURL", "artworkAttribution", "artworkSourceURL",
 	"platformNames", "status", "rating", "tags", "genres", "releaseYear",
 	"startedAt", "completedAt", "notes", "importedPlaytimeSeconds", "deletedAt",
 }
@@ -121,8 +130,22 @@ func (g *Game) Validate() error {
 	if g.NormalizedTitle != NormalizeTitle(g.Title) {
 		return fmt.Errorf("normalizedTitle: must equal the normalized form of title")
 	}
-	if g.CoverURL != nil && len(*g.CoverURL) > 2048 {
-		return fmt.Errorf("coverURL: too long")
+	for name, url := range map[string]*string{
+		"coverURL": g.CoverURL, "coverArtURL": g.CoverArtURL,
+		"heroArtURL": g.HeroArtURL, "artworkSourceURL": g.ArtworkSourceURL,
+	} {
+		if url == nil {
+			continue
+		}
+		if len(*url) > 2048 {
+			return fmt.Errorf("%s: too long", name)
+		}
+		if !strings.HasPrefix(*url, "https://") && !strings.HasPrefix(*url, "http://") {
+			return fmt.Errorf("%s: must be an http(s) URL", name)
+		}
+	}
+	if g.ArtworkAttribution != nil && len([]rune(*g.ArtworkAttribution)) > 200 {
+		return fmt.Errorf("artworkAttribution: must be at most 200 characters")
 	}
 	if !g.Status.Valid() {
 		return fmt.Errorf("status: unknown value %q", g.Status)

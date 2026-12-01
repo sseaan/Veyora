@@ -8,6 +8,7 @@ tests/fixtures/
   sync/        变更操作场景与期望结果，用于合并算法
   stats/       统计数据集与期望数字
   file-sync/   sync-v1 加密对象、manifest 与快照（S3 / WebDAV）
+  steam/       Steam API 响应、导入决策与元数据合并夹具
   gen/main.go  生成器（go run tests/fixtures/gen/main.go）
 ```
 
@@ -74,6 +75,19 @@ S3 / WebDAV 后端的共享裁决数据，见 `contracts/sync/sync-v1-file-forma
   校验必须失败（`integrity_failed`）。
 - `snapshot.json`：快照明文，含一条墓碑会话。客户端导入测试必须保留墓碑，
   且不生成新的本地操作。
+
+## `steam/*.json`
+
+Steam 与 SteamGridDB 相关夹具：
+
+- `owned-games.json` / `player-summary.json` / `appdetails.json`：原始 Web API / Store API 响应，
+  客户端解析测试使用；`appdetails` 含一个 `success:false` 条目。
+- `decisions.json`：每个 case 给出本地现状（`existing`，可为 null）、导入值（`imported`）与期望决策
+  （`action`、是否写入哪些字段、标题与平台）。必须覆盖：新建、标题未被改动、用户改过标题（标记不匹配）、
+  本地已删除、时长/封面变化、平台列表缺少 Steam。
+- `metadata.json`：`appdetails` 期望提取结果与合并结果；日期包含英文与本地化写法，空结果不得覆盖已有值。
+
+`internal/steam` 是参考实现，Swift/ArkTS 测试读取同一批 JSON。
 
 ## 修改夹具
 

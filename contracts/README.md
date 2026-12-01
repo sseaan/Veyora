@@ -15,7 +15,8 @@
 | `sync/merge-rules.md` | 字段级合并与所有边界情况 |
 | `sync/sync-v1-file-format.md` | S3/WebDAV 对象布局、加密封装、manifest 规范化、后端切换 |
 | `sync/statistics.md` | 统计口径与排除规则 |
-| `steam/import-mapping.md` | Steam 字段映射、合并与错误处理 |
+| `steam/import-mapping.md` | Steam 凭据、字段映射、按需元数据、合并、预览/报告与 SteamDB 外链 |
+| `artwork/steamgriddb.md` | SteamGridDB 艺术图来源、字段归属、缓存/限流与降级 |
 
 ## 关键约定
 
@@ -37,6 +38,8 @@
 
 - 共享夹具在 `/tests/fixtures`，由 Go、Swift 与 ArkTS 测试共同读取。
 - Go 参考实现：`internal/domain`（模型、校验、合并）、`internal/stats`（统计）、
-  `internal/syncfile`（加密对象封装、manifest 规范化与 checksum）。
+  `internal/syncfile`（加密对象封装、manifest 规范化与 checksum）、
+  `internal/steam`（Steam 导入映射、标题保护与元数据合并）。
 - 文件后端夹具：`tests/fixtures/file-sync/`，Swift 与 ArkTS 必须逐字节复现其中的密文与 checksum。
+- Steam 夹具：`tests/fixtures/steam/`，两端必须得到与 Go 参考实现相同的导入决策与元数据合并结果。
 - 重新生成夹具：`go run tests/fixtures/gen/main.go`。

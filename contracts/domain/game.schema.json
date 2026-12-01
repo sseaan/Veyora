@@ -33,6 +33,29 @@
       "maxLength": 2048,
       "pattern": "^https?://"
     },
+    "coverArtURL": {
+      "type": ["string", "null"],
+      "maxLength": 2048,
+      "pattern": "^https?://",
+      "description": "User-selected portrait artwork (e.g. SteamGridDB). Wins over coverURL; synced like any other field."
+    },
+    "heroArtURL": {
+      "type": ["string", "null"],
+      "maxLength": 2048,
+      "pattern": "^https?://",
+      "description": "User-selected wide artwork used behind the detail header."
+    },
+    "artworkAttribution": {
+      "type": ["string", "null"],
+      "maxLength": 200,
+      "description": "Human-readable provider and author, e.g. 'SteamGridDB · someartist'."
+    },
+    "artworkSourceURL": {
+      "type": ["string", "null"],
+      "maxLength": 2048,
+      "pattern": "^https?://",
+      "description": "Asset page used for attribution links; not an image URL."
+    },
     "platformNames": {
       "type": "array",
       "maxItems": 16,

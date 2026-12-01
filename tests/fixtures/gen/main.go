@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/sseaan/Veyora/internal/domain"
+	"github.com/sseaan/Veyora/internal/steam"
 	"github.com/sseaan/Veyora/internal/syncfile"
 )
 
@@ -119,6 +120,7 @@ func main() {
 	must(os.MkdirAll(filepath.Join(root, "sync"), 0o755))
 	must(os.MkdirAll(filepath.Join(root, "stats"), 0o755))
 	must(os.MkdirAll(filepath.Join(root, "file-sync"), 0o755))
+	must(os.MkdirAll(filepath.Join(root, "steam"), 0o755))
 
 	writeJSON(filepath.Join(root, "domain", "game.steam.imported.json"), steamGame())
 	writeJSON(filepath.Join(root, "domain", "game.local.completed.json"), localCompletedGame())
@@ -134,6 +136,7 @@ func main() {
 	writeJSON(filepath.Join(root, "stats", "expected.json"), statsExpected())
 
 	writeFileSyncFixtures(root)
+	writeSteamFixtures(root)
 
 	fmt.Println("fixtures written to", root)
 }
@@ -855,4 +858,258 @@ func exampleSnapshot() map[string]any {
 		"games":         []*domain.Game{game},
 		"sessions":      []*domain.PlaySession{session, tombstoned},
 	}
+}
+
+// MARK: - Steam import fixtures
+
+type steamDecisionFixture struct {
+	Name     string                `json:"name"`
+	Existing *steamExistingFixture `json:"existing"`
+	Imported steamImportedFixture  `json:"imported"`
+	Expected steamExpectedFixture  `json:"expected"`
+}
+
+type steamExistingFixture struct {
+	ID                      string   `json:"id"`
+	Title                   string   `json:"title"`
+	TitleAtImport           string   `json:"titleAtImport"`
+	CoverURL                string   `json:"coverURL"`
+	PlatformNames           []string `json:"platformNames"`
+	ImportedPlaytimeSeconds int64    `json:"importedPlaytimeSeconds"`
+	Deleted                 bool     `json:"deleted"`
+}
+
+type steamImportedFixture struct {
+	AppID           string   `json:"appId"`
+	Title           string   `json:"title"`
+	CoverURL        string   `json:"coverURL"`
+	PlatformNames   []string `json:"platformNames"`
+	PlaytimeSeconds int64    `json:"playtimeSeconds"`
+}
+
+type steamExpectedFixture struct {
+	Action        string   `json:"action"`
+	Reason        string   `json:"reason,omitempty"`
+	SetTitle      bool     `json:"setTitle"`
+	SetCover      bool     `json:"setCover"`
+	SetPlaytime   bool     `json:"setPlaytime"`
+	SetPlatforms  bool     `json:"setPlatforms"`
+	Title         string   `json:"title,omitempty"`
+	PlatformNames []string `json:"platformNames,omitempty"`
+}
+
+type steamMetadataCase struct {
+	Name            string          `json:"name"`
+	AppID           string          `json:"appId"`
+	Details         json.RawMessage `json:"details"`
+	ExistingGenres  []string        `json:"existingGenres"`
+	ExistingYear    *int            `json:"existingYear"`
+	ExistingCover   string          `json:"existingCover"`
+	ExpectedGenres  []string        `json:"expectedGenres"`
+	ExpectedYear    *int            `json:"expectedYear"`
+	ExpectedCover   string          `json:"expectedCover"`
+	ExpectedChanged bool            `json:"expectedChanged"`
+}
+
+func writeSteamFixtures(root string) {
+	dir := filepath.Join(root, "steam")
+	writeJSON(filepath.Join(dir, "owned-games.json"), ownedGamesFixture())
+	writeJSON(filepath.Join(dir, "player-summary.json"), playerSummaryFixture())
+	writeJSON(filepath.Join(dir, "appdetails.json"), appDetailsFixture())
+	writeJSON(filepath.Join(dir, "decisions.json"), steamDecisions())
+	writeJSON(filepath.Join(dir, "metadata.json"), steamMetadata())
+}
+
+func ownedGamesFixture() map[string]any {
+	return map[string]any{
+		"response": map[string]any{
+			"game_count": 4,
+			"games": []map[string]any{
+				{"appid": 1145360, "name": "Hades", "playtime_forever": 1234, "playtime_2weeks": 60, "rtime_last_played": 1767225600, "img_icon_url": "abc123", "has_community_visible_stats": true},
+				{"appid": 504230, "name": "Celeste", "playtime_forever": 0, "playtime_2weeks": 0},
+				{"appid": 391540, "name": "", "playtime_forever": 12},
+				{"appid": 400, "name": "Portal", "playtime_forever": 300, "playtime_2weeks": 15},
+			},
+		},
+	}
+}
+
+func playerSummaryFixture() map[string]any {
+	return map[string]any{
+		"response": map[string]any{
+			"players": []map[string]any{
+				{
+					"steamid":     "76561198000000001",
+					"personaname": "Sean",
+					"avatarfull":  "https://avatars.steamstatic.com/abc_full.jpg",
+					"profileurl":  "https://steamcommunity.com/id/sean/",
+				},
+			},
+		},
+	}
+}
+
+func appDetailsFixture() map[string]any {
+	return map[string]any{
+		"1145360": map[string]any{
+			"success": true,
+			"data": map[string]any{
+				"type":         "game",
+				"name":         "Hades",
+				"header_image": "https://cdn.cloudflare.steamstatic.com/steam/apps/1145360/header.jpg",
+				"genres": []map[string]string{
+					{"id": "1", "description": "Action"},
+					{"id": "25", "description": "Adventure"},
+				},
+				"release_date": map[string]any{"coming_soon": false, "date": "17 Sep, 2020"},
+			},
+		},
+		"391540": map[string]any{
+			"success": true,
+			"data": map[string]any{
+				"type":         "game",
+				"name":         "Undertale",
+				"header_image": "https://cdn.cloudflare.steamstatic.com/steam/apps/391540/header.jpg",
+				"genres":       []map[string]string{},
+				"release_date": map[string]any{"coming_soon": false, "date": "2020 年 9 月 15 日"},
+			},
+		},
+		"999999": map[string]any{"success": false},
+	}
+}
+
+func steamDecisions() map[string]any {
+	cover := steam.CoverURL(1145360)
+	cases := []steamDecisionFixture{
+		{
+			Name: "new-game",
+			Imported: steamImportedFixture{
+				AppID: "1145360", Title: "Hades", CoverURL: cover,
+				PlatformNames: []string{"Steam"}, PlaytimeSeconds: 74040,
+			},
+			Expected: steamExpectedFixture{
+				Action: "create", SetTitle: true, SetCover: true, SetPlaytime: true, SetPlatforms: true,
+				Title: "Hades", PlatformNames: []string{"Steam"},
+			},
+		},
+		{
+			Name: "untouched-title-refreshes",
+			Existing: &steamExistingFixture{
+				ID: "11111111-1111-4111-8111-111111111111", Title: "Hades", TitleAtImport: "Hades",
+				CoverURL: cover, PlatformNames: []string{"Steam"}, ImportedPlaytimeSeconds: 74040,
+			},
+			Imported: steamImportedFixture{
+				AppID: "1145360", Title: "Hades (Retold)", CoverURL: cover,
+				PlatformNames: []string{"Steam"}, PlaytimeSeconds: 74040,
+			},
+			Expected: steamExpectedFixture{Action: "update", SetTitle: true, Title: "Hades (Retold)"},
+		},
+		{
+			Name: "user-edited-title-is-protected",
+			Existing: &steamExistingFixture{
+				ID: "22222222-2222-4222-8222-222222222222", Title: "冥界狂想曲", TitleAtImport: "Hades",
+				CoverURL: cover, PlatformNames: []string{"Steam"}, ImportedPlaytimeSeconds: 74040,
+			},
+			Imported: steamImportedFixture{
+				AppID: "1145360", Title: "Hades (Retold)", CoverURL: cover,
+				PlatformNames: []string{"Steam"}, PlaytimeSeconds: 74040,
+			},
+			Expected: steamExpectedFixture{Action: "unchanged", Reason: "no_changes"},
+		},
+		{
+			Name: "deleted-locally-is-skipped",
+			Existing: &steamExistingFixture{
+				ID: "33333333-3333-4333-8333-333333333333", Title: "Celeste", TitleAtImport: "Celeste",
+				CoverURL:      "https://cdn.cloudflare.steamstatic.com/steam/apps/504230/header.jpg",
+				PlatformNames: []string{"Steam"}, Deleted: true,
+			},
+			Imported: steamImportedFixture{
+				AppID: "504230", Title: "Celeste",
+				CoverURL:      "https://cdn.cloudflare.steamstatic.com/steam/apps/504230/header.jpg",
+				PlatformNames: []string{"Steam"}, PlaytimeSeconds: 0,
+			},
+			Expected: steamExpectedFixture{Action: "skip", Reason: "deleted_locally"},
+		},
+		{
+			Name: "playtime-and-cover-change",
+			Existing: &steamExistingFixture{
+				ID: "44444444-4444-4444-8444-444444444444", Title: "Portal", TitleAtImport: "Portal",
+				CoverURL: "", PlatformNames: []string{"Steam"}, ImportedPlaytimeSeconds: 3600,
+			},
+			Imported: steamImportedFixture{
+				AppID: "400", Title: "Portal",
+				CoverURL:      "https://cdn.cloudflare.steamstatic.com/steam/apps/400/header.jpg",
+				PlatformNames: []string{"Steam"}, PlaytimeSeconds: 18000,
+			},
+			Expected: steamExpectedFixture{Action: "update", SetCover: true, SetPlaytime: true},
+		},
+		{
+			Name: "missing-steam-platform-is-added",
+			Existing: &steamExistingFixture{
+				ID: "55555555-5555-4555-8555-555555555555", Title: "Portal", TitleAtImport: "Portal",
+				CoverURL:      "https://cdn.cloudflare.steamstatic.com/steam/apps/400/header.jpg",
+				PlatformNames: []string{"GOG"}, ImportedPlaytimeSeconds: 18000,
+			},
+			Imported: steamImportedFixture{
+				AppID: "400", Title: "Portal",
+				CoverURL:      "https://cdn.cloudflare.steamstatic.com/steam/apps/400/header.jpg",
+				PlatformNames: []string{"Steam"}, PlaytimeSeconds: 18000,
+			},
+			Expected: steamExpectedFixture{
+				Action: "update", SetPlatforms: true, PlatformNames: []string{"Steam", "GOG"},
+			},
+		},
+	}
+	return map[string]any{"cases": cases}
+}
+
+func steamMetadata() map[string]any {
+	year2020 := 2020
+	year2015 := 2015
+	details := func(raw string) json.RawMessage { return json.RawMessage(raw) }
+	cases := []steamMetadataCase{
+		{
+			Name:  "english-date-and-genres",
+			AppID: "1145360",
+			Details: details(`{"success":true,"data":{"type":"game","name":"Hades",` +
+				`"header_image":"https://cdn.cloudflare.steamstatic.com/steam/apps/1145360/header.jpg",` +
+				`"genres":[{"id":"1","description":"Action"},{"id":"25","description":"Adventure"}],` +
+				`"release_date":{"coming_soon":false,"date":"17 Sep, 2020"}}}`),
+			ExistingGenres:  []string{},
+			ExistingCover:   "",
+			ExpectedGenres:  []string{"Action", "Adventure"},
+			ExpectedYear:    &year2020,
+			ExpectedCover:   "https://cdn.cloudflare.steamstatic.com/steam/apps/1145360/header.jpg",
+			ExpectedChanged: true,
+		},
+		{
+			Name:  "localized-date-year-only",
+			AppID: "391540",
+			Details: details(`{"success":true,"data":{"type":"game","name":"Undertale",` +
+				`"header_image":"","genres":[],` +
+				`"release_date":{"coming_soon":false,"date":"2015 年 9 月 15 日"}}}`),
+			ExistingGenres:  []string{"RPG"},
+			ExistingYear:    nil,
+			ExistingCover:   "https://cdn.cloudflare.steamstatic.com/steam/apps/391540/header.jpg",
+			ExpectedGenres:  []string{"RPG"},
+			ExpectedYear:    &year2015,
+			ExpectedCover:   "https://cdn.cloudflare.steamstatic.com/steam/apps/391540/header.jpg",
+			ExpectedChanged: true,
+		},
+		{
+			Name:  "coming-soon-keeps-existing",
+			AppID: "1145360",
+			Details: details(`{"success":true,"data":{"type":"game","name":"Hades",` +
+				`"header_image":"","genres":[],` +
+				`"release_date":{"coming_soon":true,"date":"Coming soon"}}}`),
+			ExistingGenres:  []string{"Action"},
+			ExistingYear:    &year2020,
+			ExistingCover:   "https://cdn.cloudflare.steamstatic.com/steam/apps/1145360/header.jpg",
+			ExpectedGenres:  []string{"Action"},
+			ExpectedYear:    &year2020,
+			ExpectedCover:   "https://cdn.cloudflare.steamstatic.com/steam/apps/1145360/header.jpg",
+			ExpectedChanged: false,
+		},
+	}
+	return map[string]any{"cases": cases}
 }

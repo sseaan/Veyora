@@ -7,6 +7,10 @@
       "title": "Hades",
       "normalizedTitle": "hades",
       "coverURL": null,
+      "coverArtURL": null,
+      "heroArtURL": null,
+      "artworkAttribution": null,
+      "artworkSourceURL": null,
       "platformNames": [
         "Steam"
       ],
@@ -35,6 +39,10 @@
       "title": "Celeste",
       "normalizedTitle": "celeste",
       "coverURL": null,
+      "coverArtURL": null,
+      "heroArtURL": null,
+      "artworkAttribution": null,
+      "artworkSourceURL": null,
       "platformNames": [
         "Steam"
       ],
@@ -64,6 +72,10 @@
       "title": "Elden Ring",
       "normalizedTitle": "elden ring",
       "coverURL": null,
+      "coverArtURL": null,
+      "heroArtURL": null,
+      "artworkAttribution": null,
+      "artworkSourceURL": null,
       "platformNames": [
         "Steam"
       ],
@@ -92,6 +104,10 @@
       "title": "Deleted Game",
       "normalizedTitle": "deleted game",
       "coverURL": null,
+      "coverArtURL": null,
+      "heroArtURL": null,
+      "artworkAttribution": null,
+      "artworkSourceURL": null,
       "platformNames": [
         "Steam"
       ],
@@ -116,6 +132,10 @@
       "title": "Outer Wilds",
       "normalizedTitle": "outer wilds",
       "coverURL": null,
+      "coverArtURL": null,
+      "heroArtURL": null,
+      "artworkAttribution": null,
+      "artworkSourceURL": null,
       "platformNames": [
         "Steam"
       ],

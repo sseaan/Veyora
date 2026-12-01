@@ -1,0 +1,33 @@
+{
+  "response": {
+    "game_count": 4,
+    "games": [
+      {
+        "appid": 1145360,
+        "has_community_visible_stats": true,
+        "img_icon_url": "abc123",
+        "name": "Hades",
+        "playtime_2weeks": 60,
+        "playtime_forever": 1234,
+        "rtime_last_played": 1767225600
+      },
+      {
+        "appid": 504230,
+        "name": "Celeste",
+        "playtime_2weeks": 0,
+        "playtime_forever": 0
+      },
+      {
+        "appid": 391540,
+        "name": "",
+        "playtime_forever": 12
+      },
+      {
+        "appid": 400,
+        "name": "Portal",
+        "playtime_2weeks": 15,
+        "playtime_forever": 300
+      }
+    ]
+  }
+}

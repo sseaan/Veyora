@@ -1,0 +1,96 @@
+{
+  "cases": [
+    {
+      "name": "english-date-and-genres",
+      "appId": "1145360",
+      "details": {
+        "success": true,
+        "data": {
+          "type": "game",
+          "name": "Hades",
+          "header_image": "https://cdn.cloudflare.steamstatic.com/steam/apps/1145360/header.jpg",
+          "genres": [
+            {
+              "id": "1",
+              "description": "Action"
+            },
+            {
+              "id": "25",
+              "description": "Adventure"
+            }
+          ],
+          "release_date": {
+            "coming_soon": false,
+            "date": "17 Sep, 2020"
+          }
+        }
+      },
+      "existingGenres": [],
+      "existingYear": null,
+      "existingCover": "",
+      "expectedGenres": [
+        "Action",
+        "Adventure"
+      ],
+      "expectedYear": 2020,
+      "expectedCover": "https://cdn.cloudflare.steamstatic.com/steam/apps/1145360/header.jpg",
+      "expectedChanged": true
+    },
+    {
+      "name": "localized-date-year-only",
+      "appId": "391540",
+      "details": {
+        "success": true,
+        "data": {
+          "type": "game",
+          "name": "Undertale",
+          "header_image": "",
+          "genres": [],
+          "release_date": {
+            "coming_soon": false,
+            "date": "2015 年 9 月 15 日"
+          }
+        }
+      },
+      "existingGenres": [
+        "RPG"
+      ],
+      "existingYear": null,
+      "existingCover": "https://cdn.cloudflare.steamstatic.com/steam/apps/391540/header.jpg",
+      "expectedGenres": [
+        "RPG"
+      ],
+      "expectedYear": 2015,
+      "expectedCover": "https://cdn.cloudflare.steamstatic.com/steam/apps/391540/header.jpg",
+      "expectedChanged": true
+    },
+    {
+      "name": "coming-soon-keeps-existing",
+      "appId": "1145360",
+      "details": {
+        "success": true,
+        "data": {
+          "type": "game",
+          "name": "Hades",
+          "header_image": "",
+          "genres": [],
+          "release_date": {
+            "coming_soon": true,
+            "date": "Coming soon"
+          }
+        }
+      },
+      "existingGenres": [
+        "Action"
+      ],
+      "existingYear": 2020,
+      "existingCover": "https://cdn.cloudflare.steamstatic.com/steam/apps/1145360/header.jpg",
+      "expectedGenres": [
+        "Action"
+      ],
+      "expectedYear": 2020,
+      "expectedCover": "https://cdn.cloudflare.steamstatic.com/steam/apps/1145360/header.jpg",
+      "expectedChanged": false
+    }
+  ]
+}

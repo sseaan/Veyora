@@ -1,0 +1,185 @@
+{
+  "cases": [
+    {
+      "name": "new-game",
+      "existing": null,
+      "imported": {
+        "appId": "1145360",
+        "title": "Hades",
+        "coverURL": "https://cdn.cloudflare.steamstatic.com/steam/apps/1145360/header.jpg",
+        "platformNames": [
+          "Steam"
+        ],
+        "playtimeSeconds": 74040
+      },
+      "expected": {
+        "action": "create",
+        "setTitle": true,
+        "setCover": true,
+        "setPlaytime": true,
+        "setPlatforms": true,
+        "title": "Hades",
+        "platformNames": [
+          "Steam"
+        ]
+      }
+    },
+    {
+      "name": "untouched-title-refreshes",
+      "existing": {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "title": "Hades",
+        "titleAtImport": "Hades",
+        "coverURL": "https://cdn.cloudflare.steamstatic.com/steam/apps/1145360/header.jpg",
+        "platformNames": [
+          "Steam"
+        ],
+        "importedPlaytimeSeconds": 74040,
+        "deleted": false
+      },
+      "imported": {
+        "appId": "1145360",
+        "title": "Hades (Retold)",
+        "coverURL": "https://cdn.cloudflare.steamstatic.com/steam/apps/1145360/header.jpg",
+        "platformNames": [
+          "Steam"
+        ],
+        "playtimeSeconds": 74040
+      },
+      "expected": {
+        "action": "update",
+        "setTitle": true,
+        "setCover": false,
+        "setPlaytime": false,
+        "setPlatforms": false,
+        "title": "Hades (Retold)"
+      }
+    },
+    {
+      "name": "user-edited-title-is-protected",
+      "existing": {
+        "id": "22222222-2222-4222-8222-222222222222",
+        "title": "冥界狂想曲",
+        "titleAtImport": "Hades",
+        "coverURL": "https://cdn.cloudflare.steamstatic.com/steam/apps/1145360/header.jpg",
+        "platformNames": [
+          "Steam"
+        ],
+        "importedPlaytimeSeconds": 74040,
+        "deleted": false
+      },
+      "imported": {
+        "appId": "1145360",
+        "title": "Hades (Retold)",
+        "coverURL": "https://cdn.cloudflare.steamstatic.com/steam/apps/1145360/header.jpg",
+        "platformNames": [
+          "Steam"
+        ],
+        "playtimeSeconds": 74040
+      },
+      "expected": {
+        "action": "unchanged",
+        "reason": "no_changes",
+        "setTitle": false,
+        "setCover": false,
+        "setPlaytime": false,
+        "setPlatforms": false
+      }
+    },
+    {
+      "name": "deleted-locally-is-skipped",
+      "existing": {
+        "id": "33333333-3333-4333-8333-333333333333",
+        "title": "Celeste",
+        "titleAtImport": "Celeste",
+        "coverURL": "https://cdn.cloudflare.steamstatic.com/steam/apps/504230/header.jpg",
+        "platformNames": [
+          "Steam"
+        ],
+        "importedPlaytimeSeconds": 0,
+        "deleted": true
+      },
+      "imported": {
+        "appId": "504230",
+        "title": "Celeste",
+        "coverURL": "https://cdn.cloudflare.steamstatic.com/steam/apps/504230/header.jpg",
+        "platformNames": [
+          "Steam"
+        ],
+        "playtimeSeconds": 0
+      },
+      "expected": {
+        "action": "skip",
+        "reason": "deleted_locally",
+        "setTitle": false,
+        "setCover": false,
+        "setPlaytime": false,
+        "setPlatforms": false
+      }
+    },
+    {
+      "name": "playtime-and-cover-change",
+      "existing": {
+        "id": "44444444-4444-4444-8444-444444444444",
+        "title": "Portal",
+        "titleAtImport": "Portal",
+        "coverURL": "",
+        "platformNames": [
+          "Steam"
+        ],
+        "importedPlaytimeSeconds": 3600,
+        "deleted": false
+      },
+      "imported": {
+        "appId": "400",
+        "title": "Portal",
+        "coverURL": "https://cdn.cloudflare.steamstatic.com/steam/apps/400/header.jpg",
+        "platformNames": [
+          "Steam"
+        ],
+        "playtimeSeconds": 18000
+      },
+      "expected": {
+        "action": "update",
+        "setTitle": false,
+        "setCover": true,
+        "setPlaytime": true,
+        "setPlatforms": false
+      }
+    },
+    {
+      "name": "missing-steam-platform-is-added",
+      "existing": {
+        "id": "55555555-5555-4555-8555-555555555555",
+        "title": "Portal",
+        "titleAtImport": "Portal",
+        "coverURL": "https://cdn.cloudflare.steamstatic.com/steam/apps/400/header.jpg",
+        "platformNames": [
+          "GOG"
+        ],
+        "importedPlaytimeSeconds": 18000,
+        "deleted": false
+      },
+      "imported": {
+        "appId": "400",
+        "title": "Portal",
+        "coverURL": "https://cdn.cloudflare.steamstatic.com/steam/apps/400/header.jpg",
+        "platformNames": [
+          "Steam"
+        ],
+        "playtimeSeconds": 18000
+      },
+      "expected": {
+        "action": "update",
+        "setTitle": false,
+        "setCover": false,
+        "setPlaytime": false,
+        "setPlatforms": true,
+        "platformNames": [
+          "Steam",
+          "GOG"
+        ]
+      }
+    }
+  ]
+}

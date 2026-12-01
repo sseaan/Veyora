@@ -83,7 +83,7 @@ func validateGameFieldValue(field string, raw json.RawMessage) error {
 	case "sourceGameId":
 		_, err := DecodeStringField(raw)
 		return err
-	case "coverURL":
+	case "coverURL", "coverArtURL", "heroArtURL", "artworkSourceURL":
 		if isJSONNull(raw) {
 			return nil
 		}
@@ -96,6 +96,18 @@ func validateGameFieldValue(field string, raw json.RawMessage) error {
 		}
 		if !strings.HasPrefix(*s, "https://") && !strings.HasPrefix(*s, "http://") {
 			return fmt.Errorf("must be an http(s) URL")
+		}
+		return nil
+	case "artworkAttribution":
+		if isJSONNull(raw) {
+			return nil
+		}
+		s, err := requireString(raw)
+		if err != nil {
+			return err
+		}
+		if len([]rune(*s)) > 200 {
+			return fmt.Errorf("at most 200 characters")
 		}
 		return nil
 	case "platformNames", "tags", "genres":
