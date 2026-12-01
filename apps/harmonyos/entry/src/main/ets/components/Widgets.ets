@@ -165,7 +165,6 @@ export struct GameHeroRow {
           .width('100%')
           .height(108)
           .objectFit(ImageFit.Cover)
-          .blur(16)
       } else {
         Column()
           .width('100%')

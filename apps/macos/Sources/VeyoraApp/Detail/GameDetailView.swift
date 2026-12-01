@@ -84,70 +84,81 @@ struct GameDetailView: View {
     // MARK: - Hero
 
     private func hero(_ game: Game) -> some View {
-        ZStack(alignment: .bottomLeading) {
-            CoverArt(title: game.title, url: game.coverURL)
-                .frame(height: 280)
-                .blur(radius: 30)
-                .overlay(Color.black.opacity(0.12))
+        let background = Color(nsColor: .windowBackgroundColor)
+        return VStack(alignment: .leading, spacing: 0) {
+            Color.clear
+                .frame(height: 300)
+                .overlay {
+                    CoverArt(title: game.title, url: game.coverURL)
+                }
+                .overlay(alignment: .bottom) {
+                    // Blur the cover's bottom edge into the page background so the
+                    // image and the content below share a soft boundary.
+                    CoverArt(title: game.title, url: game.coverURL)
+                        .frame(height: 140)
+                        .blur(radius: 26)
+                        .mask(
+                            LinearGradient(colors: [.clear, .black, .black], startPoint: .top, endPoint: .bottom)
+                        )
+                        .allowsHitTesting(false)
+                }
+                .overlay(alignment: .bottom) {
+                    LinearGradient(
+                        stops: [
+                            .init(color: .clear, location: 0),
+                            .init(color: background.opacity(0.55), location: 0.45),
+                            .init(color: background, location: 1)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .frame(height: 150)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .overlay(alignment: .bottomTrailing) {
+                    CoverView(title: game.title, url: game.coverURL, cornerRadius: 12)
+                        .frame(width: 108, height: 144)
+                        .padding(.trailing, 20)
+                        .padding(.bottom, 12)
+                        .shadow(color: .black.opacity(0.35), radius: 10, y: 5)
+                }
 
-            LinearGradient(
-                colors: [.clear, .black.opacity(0.05), .black.opacity(0.62)],
-                startPoint: .center,
-                endPoint: .bottom
-            )
-
-            HStack(alignment: .bottom, spacing: 20) {
-                CoverView(title: game.title, url: game.coverURL, cornerRadius: 12)
-                    .frame(width: 118, height: 158)
-                    .shadow(color: .black.opacity(0.4), radius: 12, y: 6)
-
-                VStack(alignment: .leading, spacing: 9) {
+            HStack(alignment: .top, spacing: 16) {
+                VStack(alignment: .leading, spacing: 8) {
                     Text(game.title)
                         .font(.system(size: 30, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(.primary)
                         .lineLimit(2)
-                        .shadow(color: .black.opacity(0.4), radius: 8, y: 2)
-
                     HStack(spacing: 10) {
                         StatusBadge(status: game.status)
                         StarRating(rating: game.rating, size: 12)
                         Text(Format.rating(game.rating))
                             .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.85))
+                            .foregroundStyle(.secondary)
                     }
-
                     if !game.platformNames.isEmpty {
                         Text(game.platformNames.joined(separator: " · ") + (game.releaseYear.map { " · \($0)" } ?? ""))
                             .font(.system(size: 11))
-                            .foregroundStyle(.white.opacity(0.75))
+                            .foregroundStyle(.secondary)
                     }
-
                     if !game.tags.isEmpty {
                         HStack(spacing: 5) {
-                            ForEach(game.tags.prefix(5), id: \.self) { tag in
+                            ForEach(game.tags.prefix(6), id: \.self) { tag in
                                 Text("#\(tag)")
                                     .font(.system(size: 10, weight: .medium))
-                                    .foregroundStyle(.white)
+                                    .foregroundStyle(Palette.accent)
                                     .padding(.horizontal, 7)
                                     .padding(.vertical, 2)
-                                    .background(.white.opacity(0.18), in: Capsule())
+                                    .background(Palette.accent.opacity(0.1), in: Capsule())
                             }
                         }
                     }
                 }
-                .padding(.bottom, 2)
-
                 Spacer(minLength: 0)
             }
-            .padding(22)
+            .padding(.top, 6)
+            .padding(.leading, 4)
         }
-        .frame(height: 280)
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(.white.opacity(0.1), lineWidth: 1)
-        )
-        .shadow(color: .black.opacity(0.18), radius: 16, y: 8)
     }
 
     // MARK: - Actions & stats

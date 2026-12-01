@@ -215,44 +215,48 @@ struct CoverArt: View {
 }
 
 struct GameCoverCard: View {
-    @EnvironmentObject private var model: AppModel
     let game: Game
     let totalSeconds: Int64
     var compact = false
     @State private var hovering = false
 
     var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            CoverArt(title: game.title, url: game.coverURL)
-            LinearGradient(
-                colors: [.clear, .black.opacity(0.35), .black.opacity(0.82)],
-                startPoint: .center,
-                endPoint: .bottom
-            )
-            VStack(alignment: .leading, spacing: 6) {
-                Text(game.title)
-                    .font(.system(size: compact ? 12 : 14, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .lineLimit(2)
-                HStack(spacing: 6) {
-                    StatusBadge(status: game.status, compact: true)
-                    Text(Format.compactPlaytime(totalSeconds))
-                        .font(.system(size: compact ? 9 : 10, weight: .medium).monospacedDigit())
-                        .foregroundStyle(.white.opacity(0.85))
-                }
+        Color.clear
+            .aspectRatio(0.72, contentMode: .fit)
+            .overlay {
+                CoverArt(title: game.title, url: game.coverURL)
             }
-            .padding(compact ? 8 : 10)
-        }
-        .aspectRatio(0.72, contentMode: .fit)
-        .clipShape(RoundedRectangle(cornerRadius: compact ? 12 : 14, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: compact ? 12 : 14, style: .continuous)
-                .strokeBorder(.white.opacity(0.1), lineWidth: 1)
-        )
-        .shadow(color: .black.opacity(hovering ? 0.28 : 0.14), radius: hovering ? 14 : 6, y: hovering ? 7 : 3)
-        .scaleEffect(hovering ? 1.015 : 1)
-        .animation(.easeOut(duration: 0.15), value: hovering)
-        .onHover { hovering = $0 }
+            .overlay {
+                LinearGradient(
+                    colors: [.clear, .black.opacity(0.28), .black.opacity(0.84)],
+                    startPoint: .center,
+                    endPoint: .bottom
+                )
+            }
+            .overlay(alignment: .bottomLeading) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(game.title)
+                        .font(.system(size: compact ? 12 : 14, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .lineLimit(2)
+                    HStack(spacing: 6) {
+                        StatusBadge(status: game.status, compact: true)
+                        Text(Format.compactPlaytime(totalSeconds))
+                            .font(.system(size: compact ? 9 : 10, weight: .medium).monospacedDigit())
+                            .foregroundStyle(.white.opacity(0.85))
+                    }
+                }
+                .padding(compact ? 8 : 10)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: compact ? 12 : 14, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: compact ? 12 : 14, style: .continuous)
+                    .strokeBorder(.white.opacity(0.1), lineWidth: 1)
+            )
+            .shadow(color: .black.opacity(hovering ? 0.28 : 0.14), radius: hovering ? 14 : 6, y: hovering ? 7 : 3)
+            .scaleEffect(hovering ? 1.015 : 1)
+            .animation(.easeOut(duration: 0.15), value: hovering)
+            .onHover { hovering = $0 }
     }
 }
 
@@ -263,57 +267,59 @@ struct GameHeroRow: View {
     @State private var hovering = false
 
     var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            CoverArt(title: game.title, url: game.coverURL)
-                .frame(height: 100)
-                .blur(radius: 18)
-                .overlay(Color.black.opacity(0.16))
-            LinearGradient(
-                colors: [.black.opacity(0.05), .black.opacity(0.55)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            HStack(spacing: 12) {
-                CoverView(title: game.title, url: game.coverURL, cornerRadius: 7)
-                    .frame(width: 42, height: 56)
-                    .shadow(color: .black.opacity(0.35), radius: 5, y: 2)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(game.title)
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                    HStack(spacing: 6) {
-                        StatusBadge(status: game.status, compact: true)
-                        Text(game.platformNames.joined(separator: " · "))
-                            .font(.system(size: 10))
-                            .foregroundStyle(.white.opacity(0.8))
-                            .lineLimit(1)
-                    }
-                }
-                Spacer()
-                VStack(alignment: .trailing, spacing: 3) {
-                    Text(Format.compactPlaytime(totalSeconds))
-                        .font(.system(size: 12, weight: .medium).monospacedDigit())
-                        .foregroundStyle(.white)
-                    StarRating(rating: game.rating, size: 9)
-                    if !lastPlayed.isEmpty {
-                        Text(lastPlayed)
-                            .font(.system(size: 9))
-                            .foregroundStyle(.white.opacity(0.7))
-                    }
-                }
+        Color.clear
+            .frame(height: 96)
+            .overlay {
+                CoverArt(title: game.title, url: game.coverURL)
             }
-            .padding(12)
-        }
-        .frame(height: 100)
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(.white.opacity(0.08), lineWidth: 1)
-        )
-        .shadow(color: .black.opacity(hovering ? 0.24 : 0.12), radius: hovering ? 12 : 6, y: hovering ? 6 : 3)
-        .animation(.easeOut(duration: 0.15), value: hovering)
-        .onHover { hovering = $0 }
+            .overlay {
+                LinearGradient(
+                    colors: [.black.opacity(0.12), .black.opacity(0.58)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+            .overlay(alignment: .bottomLeading) {
+                HStack(spacing: 12) {
+                    CoverView(title: game.title, url: game.coverURL, cornerRadius: 7)
+                        .frame(width: 42, height: 56)
+                        .shadow(color: .black.opacity(0.35), radius: 5, y: 2)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(game.title)
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                        HStack(spacing: 6) {
+                            StatusBadge(status: game.status, compact: true)
+                            Text(game.platformNames.joined(separator: " · "))
+                                .font(.system(size: 10))
+                                .foregroundStyle(.white.opacity(0.8))
+                                .lineLimit(1)
+                        }
+                    }
+                    Spacer()
+                    VStack(alignment: .trailing, spacing: 3) {
+                        Text(Format.compactPlaytime(totalSeconds))
+                            .font(.system(size: 12, weight: .medium).monospacedDigit())
+                            .foregroundStyle(.white)
+                        StarRating(rating: game.rating, size: 9)
+                        if !lastPlayed.isEmpty {
+                            Text(lastPlayed)
+                                .font(.system(size: 9))
+                                .foregroundStyle(.white.opacity(0.7))
+                        }
+                    }
+                }
+                .padding(12)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(.white.opacity(0.08), lineWidth: 1)
+            )
+            .shadow(color: .black.opacity(hovering ? 0.24 : 0.12), radius: hovering ? 12 : 6, y: hovering ? 6 : 3)
+            .animation(.easeOut(duration: 0.15), value: hovering)
+            .onHover { hovering = $0 }
     }
 }
 

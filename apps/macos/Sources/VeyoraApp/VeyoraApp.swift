@@ -89,12 +89,30 @@ struct RootView: View {
 
     private var sidebar: some View {
         VStack(spacing: 0) {
-            List(selection: $model.section) {
+            List {
                 Section {
                     ForEach(AppModel.Section.allCases) { item in
-                        Label(item.title, systemImage: item.symbol)
-                            .tag(item)
-                            .badge(badge(for: item))
+                        Button {
+                            model.section = item
+                        } label: {
+                            HStack(spacing: 8) {
+                                Label(item.title, systemImage: item.symbol)
+                                Spacer(minLength: 0)
+                                if let count = badgeCount(for: item) {
+                                    Text("\(count)")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            .padding(.vertical, 5)
+                            .padding(.horizontal, 7)
+                            .contentShape(Rectangle())
+                            .background(
+                                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                    .fill(model.section == item ? Color.accentColor.opacity(0.16) : Color.clear)
+                            )
+                        }
+                        .buttonStyle(.plain)
                     }
                 } header: {
                     HStack(spacing: 6) {
@@ -115,6 +133,17 @@ struct RootView: View {
         }
     }
 
+    private func badgeCount(for section: AppModel.Section) -> Int? {
+        switch section {
+        case .library:
+            return model.games.isEmpty ? nil : model.games.count
+        case .timeline:
+            return model.sessions.isEmpty ? nil : model.sessions.count
+        default:
+            return nil
+        }
+    }
+
     @ViewBuilder
     private var detail: some View {
         switch model.section {
@@ -126,17 +155,6 @@ struct RootView: View {
             StatsView()
         case .settings:
             SettingsView()
-        }
-    }
-
-    private func badge(for section: AppModel.Section) -> Text? {
-        switch section {
-        case .library:
-            return model.games.isEmpty ? nil : Text("\(model.games.count)")
-        case .timeline:
-            return model.sessions.isEmpty ? nil : Text("\(model.sessions.count)")
-        default:
-            return nil
         }
     }
 }
