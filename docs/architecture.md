@@ -58,7 +58,7 @@ apps/macos (Swift/SwiftUI)      apps/harmonyos (ArkTS/ArkUI)
 | 1 协议与领域模型 | 完成 |
 | 2 Go 自部署服务 | 完成 |
 | 3 macOS 客户端 | 完成 |
-| 4 HarmonyOS 客户端 | 未开始 |
+| 4 HarmonyOS 客户端 | 完成 |
 | 5 S3/WebDAV 与加密 | 未开始 |
 | 6 Steam 导入 | 未开始 |
 | 7 统计与跨端体验 | 未开始 |
@@ -82,3 +82,21 @@ apps/macos/Sources/VeyoraApp           SwiftUI 界面
 
 测试：`swift test` 会读取 `/tests/fixtures` 的同一批 JSON，验证合并、统计与迁移行为；
 `LiveServerTests` 在提供 `VEYORA_TEST_SERVER_URL` / `VEYORA_TEST_SERVER_TOKEN` 时对真实 Go 服务做协议往返。
+
+## HarmonyOS 客户端分层
+
+```text
+apps/harmonyos/entry/src/main/ets
+  domain/     CivilDate、版本戳、模型、校验、字段级合并、统计（与 internal/domain 对齐）
+  data/       RDB schema/迁移、游戏/会话仓库、操作日志、设置与游标
+  services/   HTTP 传输、Asset Store 令牌、同步引擎、冲突处理
+  pages/      游戏库、详情、编辑、会话、时间线、统计、设置、全屏引导
+  common/     主题 token、HDS 沉浸材质/标题栏、路由参数
+```
+
+写入路径与契约一致：一次编辑 = 一个 RDB 事务（业务行 + `change_operations` 行），
+读取不经过网络；同步引擎按 `opId` 幂等推送、按向量游标拉取、每批提交后推进游标。
+`ohosTest` 通过 rawfile 读取 `/tests/fixtures` 的同一批 JSON，在模拟器上验证合并与统计。
+
+UI 采用 `HdsNavigation` + `HdsTabs` 的悬浮底栏和沉浸标题栏；首次启动是全屏引导页，
+完成后 `router.replaceUrl` 进入主页。

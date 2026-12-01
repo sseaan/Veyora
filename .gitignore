@@ -23,6 +23,7 @@ apps/harmonyos/**/build/
 apps/harmonyos/.idea/
 apps/harmonyos/.sign/
 apps/harmonyos/.appanalyzer/
+/.hvigor/
 apps/harmonyos/.hvigor/
 apps/harmonyos/**/.hvigor/
 apps/harmonyos/oh_modules/

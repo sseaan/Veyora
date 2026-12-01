@@ -1,0 +1,58 @@
+# Veyora for HarmonyOS
+
+ArkTS / ArkUI 客户端，基于 Stage 模型，最低 HarmonyOS 6.1.0（API 23）。
+
+## 构建与测试
+
+需要本机安装 DevEco Studio（默认 `/Applications/DevEco-Studio.app`，可用 `DEVECO_HOME` 覆盖）。
+
+首次 clone 后先安装测试依赖（ohpm 在 DevEco 的 `Contents/tools/ohpm/bin`）：
+
+```bash
+ohpm install --all            # 安装 @ohos/hypium
+```
+
+```bash
+./Scripts/build.sh            # debug HAP
+./Scripts/build.sh release    # release HAP
+./Scripts/test.sh             # 构建 + 安装 + 在设备/模拟器上跑夹具测试
+./Scripts/sync-fixtures.sh    # 从 /tests/fixtures 同步共享夹具
+```
+
+产物：`entry/build/default/outputs/default/entry-default-unsigned.hap`。
+本仓库不包含签名材料；侧载前请在 DevEco Studio 里配置自动签名，或使用你的调试证书。
+
+## 结构
+
+```text
+entry/src/main/ets/
+  ability/EntryAbility.ets     启动时初始化数据库/同步并选择引导页或主页
+  domain/                      模型、CivilDate、校验、字段级合并、统计（与 Go 对齐）
+  data/                        RDB schema/迁移、游戏/会话仓库、操作日志、设置
+  services/sync/               HTTP 传输、Asset Store 令牌、同步引擎、冲突处理
+  pages/                       游戏库、详情、编辑、会话录入、时间线、统计、设置、引导
+  components/                  悬浮底栏图标、状态标签、封面、卡片
+  common/                      主题 token、沉浸材质、HDS 标题栏、路由参数
+entry/src/ohosTest/            Hypium 测试（读取 rawfile 共享夹具）
+entry/src/main/resources/rawfile/fixtures/  测试夹具（由脚本同步）
+```
+
+## 原生样式
+
+- `HdsNavigation` + `HdsTabs` 的悬浮底栏（`barFloatingStyle`、系统材质、圆角玻璃）；
+- `HdsNavDestination` + `immersiveTitleBar` 的沉浸标题栏（渐变模糊滚动效果）；
+- 首次启动是**全屏引导页**（`pages/Onboarding`），完成后 `router.replaceUrl` 进入主页；
+- 页面使用系统语义色与 4vp 网格，底栏内容留出 104vp 安全间距。
+
+## 设计要点
+
+- **本地优先**：一次编辑 = 一个 RDB 事务（业务行 + `change_operations` 行）；UI 不等待网络。
+- **离线队列**：`uploaded_at IS NULL` 即待上传；同步失败只记录错误。
+- **字段级合并**：与 `internal/domain` 相同的版本比较；未知字段保存在 `extra_fields`。
+- **凭据**：同步令牌只进系统 Asset Store，不进数据库、日志或同步数据。
+- **统计口径**：导入时长永远不参与日期维度；空数据时显示引导。
+
+## 当前状态（阶段 4）
+
+已完成：本地游戏库、详情、手动会话、时间线、基础统计、设置、引导、Go 服务同步、冲突处理。
+后续阶段：Steam 导入（阶段 6）、S3/WebDAV（阶段 5）、完整统计仪表盘（阶段 7）。
