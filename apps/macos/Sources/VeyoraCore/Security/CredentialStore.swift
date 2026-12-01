@@ -92,4 +92,7 @@ public enum CredentialKeys {
     public static let steamAPIKey = "steam.apiKey"
     public static let s3Secret = "sync.s3.secret"
     public static let webdavPassword = "sync.webdav.password"
+    /// Sync passphrase for S3/WebDAV. Device-local by design: it is never part
+    /// of the synchronized data, so a new device must type it again.
+    public static let passphrase = "sync.passphrase"
 }

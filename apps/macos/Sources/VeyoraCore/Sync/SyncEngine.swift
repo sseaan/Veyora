@@ -1,7 +1,8 @@
 import Foundation
 import SwiftUI
 
-/// Drives push/pull against whichever transport is configured.
+/// Drives push/pull against whichever backend is configured (Go service, S3 or
+/// WebDAV).
 ///
 /// Everything is local-first: `syncNow` only moves operations in and out of the
 /// local database. A failure records a message and leaves the library fully
@@ -18,7 +19,23 @@ public final class SyncEngine: ObservableObject {
         public var isBusy: Bool { self == .syncing }
     }
 
+    /// What the user must know before moving to another backend.
+    public struct BackendSwitchPlan: Sendable, Equatable {
+        public var from: SyncBackendKind?
+        public var to: SyncBackendKind
+        public var pendingUploads: Int
+        public var appliedOperations: Int
+        public var lastSyncAt: Date?
+        public var localGames: Int
+        public var warnings: [String]
+
+        public var requiresConfirmation: Bool {
+            from != nil && from != to
+        }
+    }
+
     @Published public private(set) var phase: Phase = .disabled
+    @Published public private(set) var backend: SyncBackendKind?
     @Published public private(set) var lastSyncAt: Date?
     @Published public private(set) var lastError: String?
     @Published public private(set) var pendingCount = 0
@@ -30,21 +47,26 @@ public final class SyncEngine: ObservableObject {
     /// Called whenever counts or phase change.
     public var onStateChange: (() -> Void)?
 
+    /// Injection point for tests: replace transport creation without a network.
+    public var transportFactory: ((BackendConfiguration, BackendSecrets) throws -> SyncTransport)?
+
     private let store: VeyoraStore
     private let credentials: CredentialStore
     private var transport: SyncTransport?
+    private var configuration: BackendConfiguration
     private var syncTask: Task<Void, Never>?
     private var debounceTask: Task<Void, Never>?
 
     public init(store: VeyoraStore, credentials: CredentialStore, transport: SyncTransport? = nil) {
         self.store = store
         self.credentials = credentials
+        self.configuration = store.loadBackendConfiguration()
         self.lastSyncAt = store.lastSyncAt
         self.lastError = store.lastSyncError
         if let transport {
-            // Injected transports are used by tests and by the S3/WebDAV
-            // adapters added in a later phase.
+            // Injected transports are used by tests.
             self.transport = transport
+            self.backend = configuration.kind
             self.phase = .idle
         } else {
             configureFromStoredSettings()
@@ -52,35 +74,87 @@ public final class SyncEngine: ObservableObject {
         refreshCounts()
     }
 
-    /// Rebuilds the transport from saved settings + Keychain, if present.
+    // MARK: - Configuration
+
+    public var isConfigured: Bool { transport != nil }
+
+    public var currentConfiguration: BackendConfiguration { configuration }
+
+    public var currentSecrets: BackendSecrets { BackendSecrets.read(from: credentials) }
+
+    /// Rebuilds the transport from saved settings + secure storage, if present.
     public func configureFromStoredSettings() {
-        guard let rawURL = store.serverURL,
-              let token = credentials.read(CredentialKeys.goServerToken),
-              let url = try? Self.normalizeURL(rawURL)
-        else {
+        guard let kind = store.configuredBackend else {
             transport = nil
+            backend = nil
             phase = .disabled
             return
         }
-        transport = HTTPTransport(baseURL: url, token: token)
-        if phase == .disabled { phase = .idle }
+        var configuration = store.loadBackendConfiguration()
+        configuration.kind = kind
+        let secrets = BackendSecrets.read(from: credentials)
+        do {
+            transport = try makeTransport(configuration: configuration, secrets: secrets)
+            self.configuration = configuration
+            self.backend = kind
+            if phase == .disabled { phase = .idle }
+        } catch {
+            transport = nil
+            backend = kind
+            lastError = error.localizedDescription
+            phase = .failed(error.localizedDescription)
+        }
     }
 
-    /// Validates a server + token, registers this device and runs a first sync.
+    /// Validates the Go service + token, registers this device and syncs once.
     public func connect(serverURL: String, token: String) async throws {
-        let trimmedToken = token.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedToken.isEmpty else {
-            throw TransportError.invalidConfiguration("请填写同步令牌")
-        }
-        let url = try Self.normalizeURL(serverURL)
-        let candidate = HTTPTransport(baseURL: url, token: trimmedToken)
-        _ = try await candidate.health()
-        _ = try await candidate.register(store.device)
+        var configuration = store.loadBackendConfiguration()
+        configuration.kind = .selfHosted
+        configuration.goServerURL = serverURL
+        var secrets = BackendSecrets.read(from: credentials)
+        secrets.goToken = token
+        try await connect(configuration: configuration, secrets: secrets, confirmedBackendSwitch: true)
+    }
 
-        try credentials.save(trimmedToken, for: CredentialKeys.goServerToken)
-        try store.setSetting("sync.serverURL", url.absoluteString)
+    /// Connects any backend. Switching away from a different, already configured
+    /// backend requires `confirmedBackendSwitch` so data is never moved silently.
+    public func connect(
+        configuration input: BackendConfiguration,
+        secrets: BackendSecrets,
+        confirmedBackendSwitch: Bool = false
+    ) async throws {
+        let target = input
+        if let active = backend, active != target.kind, !confirmedBackendSwitch {
+            throw TransportError.validation("切换同步后端需要先确认")
+        }
+
+        var candidate = target
+        if candidate.kind == .selfHosted {
+            candidate.goServerURL = try SyncEndpoint.normalize(target.goServerURL).absoluteString
+        }
+        let trimmedSecrets = secrets.trimmed()
+        if candidate.kind.requiresPassphrase {
+            try SyncTransportFactory.validate(passphrase: trimmedSecrets.passphrase)
+        }
+
+        let transport = try makeTransport(configuration: candidate, secrets: trimmedSecrets)
+        _ = try await transport.health()
+        _ = try await transport.register(store.device)
+
+        // Persist only after the backend accepted us: a failed connect must not
+        // leave the app pointing at a backend that was never validated.
+        try trimmedSecrets.save(to: credentials)
+        try store.saveBackendConfiguration(candidate)
+        let previous = store.setting(SyncSettingsKeySnapshot.previousBackend)
+        if previous != candidate.kind.rawValue {
+            try store.resetSyncStateForBackendSwitch()
+            try store.setSetting(SyncSettingsKeySnapshot.previousBackend, candidate.kind.rawValue)
+        }
+
+        self.configuration = candidate
+        self.transport = transport
+        self.backend = candidate.kind
         store.isDeviceRegistered = true
-        transport = candidate
         lastError = nil
         phase = .idle
         refreshCounts()
@@ -90,15 +164,42 @@ public final class SyncEngine: ObservableObject {
     public func disconnect() throws {
         debounceTask?.cancel()
         syncTask?.cancel()
-        credentials.delete(CredentialKeys.goServerToken)
-        try store.setSetting("sync.serverURL", nil)
-        try store.setSetting("sync.resume", nil)
-        store.isDeviceRegistered = false
+        try BackendSecrets().save(to: credentials, clearing: true)
+        try store.markSyncDisconnected()
         transport = nil
+        backend = nil
         phase = .disabled
         lastError = nil
         refreshCounts()
     }
+
+    /// What switching to `kind` would do, for the confirmation sheet.
+    public func switchPlan(to kind: SyncBackendKind) -> BackendSwitchPlan {
+        let pending = (try? store.pendingOperationCount()) ?? 0
+        let applied = (try? store.appliedOperationCount()) ?? 0
+        let active = backend
+        var warnings: [String] = []
+        if pending > 0 {
+            warnings.append("\(pending) 条本地操作将上传到新的后端")
+        }
+        if kind.requiresPassphrase {
+            warnings.append("S3 / WebDAV 使用客户端加密：口令丢失后远端数据无法恢复")
+        }
+        if active != nil, active != kind {
+            warnings.append("新后端已有的数据会被拉取并与本地库合并，本地数据不会被删除")
+        }
+        return BackendSwitchPlan(
+            from: active,
+            to: kind,
+            pendingUploads: pending,
+            appliedOperations: applied,
+            lastSyncAt: lastSyncAt,
+            localGames: (try? store.games().count) ?? 0,
+            warnings: warnings
+        )
+    }
+
+    // MARK: - Sync scheduling
 
     /// Schedules a sync after local writes settle. Safe to call on every edit.
     public func requestSync(debounce: Duration = .seconds(2)) {
@@ -135,8 +236,9 @@ public final class SyncEngine: ObservableObject {
                 _ = try await transport.register(store.device)
                 store.isDeviceRegistered = true
             }
+            appliedRemoteChanges = try await bootstrapSnapshotIfEmpty(transport: transport)
             try await pushPending(transport: transport)
-            appliedRemoteChanges = try await pullAll(transport: transport)
+            if try await pullAll(transport: transport) { appliedRemoteChanges = true }
 
             try store.recordSyncSuccess()
             lastSyncAt = store.lastSyncAt
@@ -157,6 +259,17 @@ public final class SyncEngine: ObservableObject {
         } else {
             onStateChange?()
         }
+    }
+
+    /// A brand-new install on a file backend can jump straight to the latest
+    /// snapshot instead of replaying every chunk. Never runs when local data
+    /// exists, so a snapshot can never overwrite offline edits.
+    private func bootstrapSnapshotIfEmpty(transport: SyncTransport) async throws -> Bool {
+        guard let bootstrapping = transport as? SnapshotBootstrapping else { return false }
+        guard (try? store.isEmptyForBootstrap()) == true else { return false }
+        guard let snapshot = try await bootstrapping.latestSnapshot() else { return false }
+        try store.importSnapshot(snapshot)
+        return true
     }
 
     // MARK: - Push
@@ -218,33 +331,47 @@ public final class SyncEngine: ObservableObject {
         onStateChange?()
     }
 
-    public var isConfigured: Bool { transport != nil }
+    // MARK: - Transport creation
+
+    private func makeTransport(configuration: BackendConfiguration, secrets: BackendSecrets) throws -> SyncTransport {
+        if let transportFactory {
+            return try transportFactory(configuration, secrets)
+        }
+        return try SyncTransportFactory.make(
+            configuration: configuration,
+            secrets: secrets,
+            snapshotProvider: snapshotProvider()
+        )
+    }
+
+    private func snapshotProvider() -> @Sendable () async throws -> SyncSnapshot {
+        { [weak self] in
+            guard let self else {
+                throw TransportError.unexpected("同步引擎已释放")
+            }
+            return try await self.makeSnapshot()
+        }
+    }
+
+    private func makeSnapshot() throws -> SyncSnapshot {
+        let local = try store.localSnapshot()
+        return SyncSnapshot(
+            snapshotId: UUID().uuidString.lowercased(),
+            createdAt: VeyoraJSON.format(Date()),
+            deviceId: store.device.deviceId,
+            cursor: local.cursor,
+            games: local.games,
+            sessions: local.sessions
+        )
+    }
 
     // MARK: - URL handling
 
     static func normalizeURL(_ raw: String) throws -> URL {
-        var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else {
-            throw TransportError.invalidConfiguration("请填写同步服务地址")
-        }
-        if !text.contains("://") {
-            // The self-hosted server defaults to plain HTTP on loopback; remote
-            // hosts must be HTTPS (validated below).
-            let isLocal = text.hasPrefix("localhost") || text.hasPrefix("127.") || text.hasPrefix("[::1]")
-            text = (isLocal ? "http://" : "https://") + text
-        }
-        while text.hasSuffix("/") { text.removeLast() }
-        guard let url = URL(string: text), let scheme = url.scheme?.lowercased(),
-              scheme == "http" || scheme == "https", url.host != nil
-        else {
-            throw TransportError.invalidConfiguration("同步服务地址格式不正确")
-        }
-        // Plain HTTP is only acceptable for a loopback / LAN development server.
-        if scheme == "http", let host = url.host,
-           host != "localhost", host != "127.0.0.1", host != "::1",
-           !host.hasPrefix("192.168."), !host.hasPrefix("10."), !host.hasPrefix("172.") {
-            throw TransportError.invalidConfiguration("远程地址必须使用 HTTPS")
-        }
-        return url
+        try SyncEndpoint.normalize(raw)
     }
+}
+
+private enum SyncSettingsKeySnapshot {
+    static let previousBackend = "sync.previousBackend"
 }

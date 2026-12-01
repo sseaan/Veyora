@@ -20,7 +20,8 @@ Sources/
   VeyoraCore/         平台无关核心（可被测试直接引用）
     Domain/           模型、校验、字段级合并（与 Go 参考实现对齐）
     Store/            SQLite、迁移、操作日志、冲突
-    Sync/             SyncTransport、HTTP 传输、同步引擎
+    Sync/             SyncTransport、HTTP 传输、同步引擎、后端配置
+    Sync/File/        sync-v1 加密封装、manifest、S3 与 WebDAV 适配器
     Security/         Keychain 封装
     Stats/            统计（与 internal/stats 对齐）
   VeyoraApp/          SwiftUI 界面
@@ -39,13 +40,27 @@ Tests/VeyoraCoreTests/
 - **本地优先**：每次编辑在一个 SQLite 事务里同时写业务行和 `change_operations` 行；UI 不等待网络。
 - **字段级合并**：与 `internal/domain` 相同的版本比较规则；未知字段保存在 `extra_fields` 并在下次 push 原样带回。
 - **离线队列**：`change_operations.uploaded_at IS NULL` 即待上传；同步失败只记录错误，不阻塞编辑。
-- **凭据**：同步令牌只存 Keychain（service `dev.veyora.app`），不进数据库、日志或同步数据。
+- **凭据**：同步令牌、S3 Secret、WebDAV 密码与同步口令只存 Keychain（service `dev.veyora.app`），
+  不进数据库、日志或同步数据。
+- **文件后端**：S3/WebDAV 把变更块与 manifest 加密后写入用户存储；manifest 用条件写入 + 回读
+  revision 验证，块只增不改；新设备空库时优先用快照引导，否则按块合并。
 - **统计口径**：导入时长永远不参与日期维度；空数据时显示引导而不是零值图表。
 - **视图**：游戏库支持列表（模糊 Hero 背景）与卡片（封面铺满，2/3 列）；详情页为
   刮削墙布局（模糊背景 + 海报 + 图标统计条 + 概览/记录标签页）。
 
-## 已知限制（阶段 3）
+## 当前状态（阶段 5）
 
-- Steam 导入（阶段 6）与 S3/WebDAV（阶段 5）尚未接入，设置页显示占位说明。
+已完成：本地游戏库、详情、手动会话、时间线、基础统计、设置、引导；Go 服务、S3 与 WebDAV 三种后端；
+客户端加密、快照引导、后端切换确认与冲突处理。
+
+测试：`swift test` 覆盖领域逻辑、合并、统计、加密向量（与 Go/ArkTS 共享）、manifest checksum、
+SigV4 已知向量、S3/WebDAV 条件写入与文件传输的双设备场景。
+
+## 已知限制（阶段 5）
+
+- Steam 导入在阶段 6 接入，设置页显示占位说明；API Key 只会进入 Keychain。
 - 完整统计仪表盘（热力图、时段对比、标签/年份分组）在阶段 7 扩展；当前提供总量、趋势、连续天数、排行与状态分布。
 - 同步冲突处理提供"保留本地/保留远端/已手动合并"，尚无逐字段手动合并编辑器。
+- 每个加密对象独立使用 PBKDF2（600k 次）派生密钥；库很大时首同步会按对象数量线性变慢。
+  快照会随块追加生成，后续首同步只读一个快照 + 少量块。
+- 远端快照只保留最新 3 份索引；更早的密文对象不会主动删除（需要用户自行清理存储）。

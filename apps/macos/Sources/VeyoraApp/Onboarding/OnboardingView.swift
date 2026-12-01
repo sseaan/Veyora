@@ -62,7 +62,7 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 18) {
             Text("配置同步（可选）")
                 .font(.system(size: 24, weight: .bold, design: .rounded))
-            Text("填写你自部署的 Veyora 同步服务。暂时跳过也可以，随时在设置里配置。")
+            Text("填写你自部署的 Veyora 同步服务。暂时跳过也可以，随时在设置里配置；S3 兼容存储与 WebDAV 需要客户端加密口令，只能在设置中配置。")
                 .font(.callout)
                 .foregroundStyle(.secondary)
 

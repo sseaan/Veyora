@@ -282,12 +282,28 @@ final class AppModel: ObservableObject {
     var serverURL: String { store.serverURL ?? "" }
     var hasStoredToken: Bool { credentials.read(CredentialKeys.goServerToken) != nil }
 
+    func hasStoredSecret(_ key: String) -> Bool { credentials.read(key) != nil }
+
     func setDeviceName(_ name: String) {
         perform { try store.setDeviceName(name) }
     }
 
     func connect(serverURL: String, token: String) async throws {
         try await sync.connect(serverURL: serverURL, token: token)
+        sync.requestSync(debounce: .zero)
+        reload()
+    }
+
+    func connect(
+        configuration: BackendConfiguration,
+        secrets: BackendSecrets,
+        confirmed: Bool
+    ) async throws {
+        try await sync.connect(
+            configuration: configuration,
+            secrets: secrets,
+            confirmedBackendSwitch: confirmed
+        )
         sync.requestSync(debounce: .zero)
         reload()
     }

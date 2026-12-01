@@ -355,6 +355,12 @@ public final class VeyoraStore {
         ).first?.int("count") ?? 0)
     }
 
+    public func appliedOperationCount() throws -> Int {
+        Int(try database.query(
+            "SELECT COUNT(1) AS count FROM applied_operations"
+        ).first?.int("count") ?? 0)
+    }
+
     public func rejectedOperationCount() throws -> Int {
         Int(try database.query(
             "SELECT COUNT(1) AS count FROM change_operations WHERE reject_reason IS NOT NULL"
@@ -430,6 +436,43 @@ public final class VeyoraStore {
             if try applyRemote(operation) != nil { applied += 1 }
         }
         return applied
+    }
+
+    // MARK: - Snapshot bootstrap (S3 / WebDAV)
+
+    /// True only when this install has never held any data. A snapshot may only
+    /// replace the local state in that case; otherwise chunks are merged.
+    public func isEmptyForBootstrap() throws -> Bool {
+        for table in ["games", "play_sessions", "change_operations", "applied_operations"] {
+            let count = try database.query("SELECT COUNT(1) AS count FROM \(table)").first?.int("count") ?? 0
+            if count > 0 { return false }
+        }
+        return true
+    }
+
+    /// Materialized state for a new snapshot: every record, tombstones included.
+    public func localSnapshot() throws -> LocalSnapshot {
+        LocalSnapshot(
+            cursor: cursor,
+            games: try games(includeDeleted: true),
+            sessions: try allSessions(includeDeleted: true)
+        )
+    }
+
+    /// Imports a bootstrap snapshot in one transaction. No local change
+    /// operations are generated: the snapshot already represents merged state.
+    public func importSnapshot(_ snapshot: SyncSnapshot) throws {
+        try database.transaction {
+            for game in snapshot.games { try upsert(game, extras: [:]) }
+            for session in snapshot.sessions { try upsert(session, extras: [:]) }
+            try setCursor(cursor.merged(with: snapshot.cursor))
+            let observed = snapshot.maxCounter
+            let local = UInt64(setting("local.sequence") ?? "0") ?? 0
+            if observed > local {
+                try setSetting("local.sequence", String(observed))
+            }
+            try setSetting("sync.snapshotImportedAt", VeyoraJSON.format(Date()))
+        }
     }
 
     // MARK: - Conflicts
@@ -1000,5 +1043,18 @@ extension PlaySession {
         case "deletedAt": session.deletedAt = value.stringValue.flatMap(VeyoraJSON.parse)
         default: break
         }
+    }
+}
+
+/// Materialized state handed to a file backend when it writes a snapshot.
+public struct LocalSnapshot: Sendable, Equatable {
+    public var cursor: SyncCursor
+    public var games: [Game]
+    public var sessions: [PlaySession]
+
+    public init(cursor: SyncCursor, games: [Game], sessions: [PlaySession]) {
+        self.cursor = cursor
+        self.games = games
+        self.sessions = sessions
     }
 }

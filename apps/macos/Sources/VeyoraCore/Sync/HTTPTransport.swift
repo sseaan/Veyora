@@ -9,6 +9,14 @@ public enum TransportError: Error, LocalizedError, Sendable, Equatable {
     case notFound(String)
     case validation(String)
     case conflict(String)
+    /// Wrong sync passphrase, wrong AAD or tampered ciphertext.
+    case decryptionFailed
+    /// Plaintext did not match the recorded SHA-256, or a manifest checksum failed.
+    case integrity(String)
+    /// Remote data was written by a newer client.
+    case schemaUnsupported(String)
+    /// Conditional write lost a race. Retried internally before surfacing.
+    case preconditionFailed(String)
     case rateLimited
     case offline
     case server(status: Int, code: String, message: String)
@@ -23,6 +31,10 @@ public enum TransportError: Error, LocalizedError, Sendable, Equatable {
         case .notFound(let message): return "服务器上找不到资源：\(message)"
         case .validation(let message): return "服务器拒绝了数据：\(message)"
         case .conflict(let message): return "同步冲突：\(message)"
+        case .decryptionFailed: return "同步口令错误或远端数据被篡改，已保留本地数据"
+        case .integrity(let message): return "远端数据校验失败：\(message)"
+        case .schemaUnsupported(let message): return "远端数据版本高于当前客户端：\(message)"
+        case .preconditionFailed(let message): return "多个设备同时写入，同步已中止：\(message)"
         case .rateLimited: return "请求过于频繁，请稍后重试"
         case .offline: return "网络不可用，已保留本地数据"
         case .server(_, _, let message): return "同步服务错误：\(message)"
@@ -38,7 +50,7 @@ public enum TransportError: Error, LocalizedError, Sendable, Equatable {
 
     public var isRetryable: Bool {
         switch self {
-        case .offline, .rateLimited, .server: return true
+        case .offline, .rateLimited, .server, .integrity, .preconditionFailed: return true
         default: return false
         }
     }
