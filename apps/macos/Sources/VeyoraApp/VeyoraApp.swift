@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import VeyoraCore
 
@@ -10,13 +11,14 @@ struct VeyoraMainApp: App {
         WindowGroup {
             RootView()
                 .environmentObject(model)
-                .frame(minWidth: 960, minHeight: 620)
+                .frame(minWidth: 900, minHeight: 600)
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
                         model.sync.requestSync(debounce: .zero)
                     }
                 }
         }
+        .defaultSize(width: 940, height: 650)
         .windowStyle(.titleBar)
         .windowToolbarStyle(.unified(showsTitle: false))
         .commands {
@@ -45,6 +47,19 @@ struct VeyoraMainApp: App {
 struct RootView: View {
     @EnvironmentObject private var model: AppModel
 
+    /// One-time resize so existing installs pick up the smaller default window
+    /// instead of restoring whatever frame they had before.
+    private func applyDefaultWindowSize() {
+        let defaults = UserDefaults.standard
+        guard !defaults.bool(forKey: "window.defaultSizeApplied.v2") else { return }
+        defaults.set(true, forKey: "window.defaultSizeApplied.v2")
+        DispatchQueue.main.async {
+            guard let window = NSApplication.shared.windows.first(where: { $0.isVisible }) else { return }
+            window.setContentSize(NSSize(width: 940, height: 650))
+            window.center()
+        }
+    }
+
     var body: some View {
         NavigationSplitView {
             sidebar
@@ -53,6 +68,7 @@ struct RootView: View {
             detail
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .onAppear(perform: applyDefaultWindowSize)
         .sheet(item: $model.activeSheet) { sheet in
             switch sheet {
             case .gameEditor(let id):

@@ -4,7 +4,7 @@ import VeyoraCore
 struct LibraryView: View {
     @EnvironmentObject private var model: AppModel
     @State private var showFilters = false
-    @AppStorage("library.layout") private var layout: String = "list"
+    @AppStorage("library.layout") private var layout: String = "grid"
 
     private let gridColumns = [GridItem(.adaptive(minimum: 148, maximum: 188), spacing: 14)]
 
