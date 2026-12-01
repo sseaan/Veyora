@@ -218,7 +218,8 @@ export struct TimelinePage {
     .width('100%')
     .padding(12)
     .backgroundColor('#FFFFFF')
-    .borderRadius(12)
-    .margin({ bottom: 6 })
+    .borderRadius(16)
+    .shadow({ radius: 14, color: '#12000000', offsetX: 0, offsetY: 4 })
+    .margin({ bottom: 8 })
   }
 }

@@ -1,7 +1,7 @@
 import { Game } from '../domain/Models';
 import { statusLabel } from '../domain/Models';
 import { formatCompactPlaytime, formatRating } from '../domain/Time';
-import { statusColor, statusBackground, coverColors, TEXT_SECONDARY, TEXT_TERTIARY, ACCENT } from '../common/Theme';
+import { statusColor, statusBackground, coverColors, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_TERTIARY, ACCENT, CARD_BG, cardShadow } from '../common/Theme';
 
 @Component
 export struct StatusTag {
@@ -143,9 +143,10 @@ export struct GameRowView {
       .alignItems(HorizontalAlign.End)
     }
     .width('100%')
-    .padding({ left: 14, right: 14, top: 10, bottom: 10 })
-    .backgroundColor('#FFFFFF')
-    .borderRadius(14)
+    .padding({ left: 12, right: 12, top: 11, bottom: 11 })
+    .backgroundColor(CARD_BG)
+    .borderRadius(18)
+    .shadow(cardShadow())
   }
 }
 
@@ -169,8 +170,9 @@ export struct StatTile {
     .alignItems(HorizontalAlign.Start)
     .layoutWeight(1)
     .padding(14)
-    .backgroundColor('#FFFFFF')
-    .borderRadius(14)
+    .backgroundColor(CARD_BG)
+    .borderRadius(16)
+    .shadow(cardShadow())
   }
 }
 
@@ -193,8 +195,9 @@ export struct SectionCard {
     .width('100%')
     .alignItems(HorizontalAlign.Start)
     .padding(16)
-    .backgroundColor('#FFFFFF')
-    .borderRadius(16)
+    .backgroundColor(CARD_BG)
+    .borderRadius(20)
+    .shadow(cardShadow())
   }
 }
 
@@ -210,7 +213,7 @@ export struct EmptyHint {
       Text(this.title)
         .fontSize(16)
         .fontWeight(FontWeight.Medium)
-        .fontColor('#1C1B22')
+        .fontColor(TEXT_PRIMARY)
       Text(this.detail)
         .fontSize(12)
         .fontColor(TEXT_SECONDARY)

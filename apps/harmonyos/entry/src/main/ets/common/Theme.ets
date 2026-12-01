@@ -1,10 +1,29 @@
+/**
+ * Design tokens. Colors follow HarmonyOS semantic system tokens so light/dark
+ * mode and the user's accent color are handled by the platform; the brand
+ * purple is the one deliberate exception (it identifies Veyora).
+ */
 export const ACCENT: string = '#6F5AE7';
 export const ACCENT_SOFT: string = '#EFEBFF';
-export const PAGE_BG: string = '#F7F6FA';
-export const CARD_BG: string = '#FFFFFF';
-export const TEXT_PRIMARY: string = '#1C1B22';
-export const TEXT_SECONDARY: string = '#6B6875';
-export const TEXT_TERTIARY: string = '#9B98A5';
+
+export const TEXT_PRIMARY: ResourceColor = $r('sys.color.font_primary');
+export const TEXT_SECONDARY: ResourceColor = $r('sys.color.font_secondary');
+export const TEXT_TERTIARY: ResourceColor = $r('sys.color.font_tertiary');
+export const PAGE_BG: ResourceColor = $r('sys.color.ohos_id_color_sub_background');
+export const CARD_BG: ResourceColor = $r('sys.color.ohos_id_color_card_bg');
+export const DIVIDER: ResourceColor = $r('sys.color.ohos_id_color_list_separator');
+
+export const SPACE_XS: number = 4;
+export const SPACE_SM: number = 8;
+export const SPACE_MD: number = 12;
+export const SPACE_LG: number = 16;
+export const SPACE_XL: number = 24;
+export const CARD_RADIUS: number = 20;
+export const CONTENT_BOTTOM_INSET: number = 104;
+
+export function cardShadow(): ShadowOptions {
+  return { radius: 18, color: '#14000000', offsetX: 0, offsetY: 6 };
+}
 
 export function statusColor(status: string): string {
   switch (status) {

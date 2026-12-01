@@ -42,7 +42,8 @@ entry/src/main/resources/rawfile/fixtures/  测试夹具（由脚本同步）
 - `HdsNavigation` + `HdsTabs` 的悬浮底栏（`barFloatingStyle`、系统材质、圆角玻璃）；
 - `HdsNavDestination` + `immersiveTitleBar` 的沉浸标题栏（渐变模糊滚动效果）；
 - 首次启动是**全屏引导页**（`pages/Onboarding`），完成后 `router.replaceUrl` 进入主页；
-- 页面使用系统语义色与 4vp 网格，底栏内容留出 104vp 安全间距。
+- 页面使用系统语义色与 4vp 网格，底栏内容留出 104vp 安全间距；
+- 游戏详情采用"刮削墙"结构：大图 Hero + 封面海报 + 图标统计条 + 概览/记录标签页。
 
 ## 设计要点
 

@@ -3,20 +3,25 @@ import { HdsNavDestination, HdsNavDestinationTitleMode } from '@kit.UIDesignKit'
 import { Game, PlaySession, GAME_STATUSES, statusLabel } from '../domain/Models';
 import { GameStore } from '../data/GameStore';
 import { SessionStore } from '../data/SessionStore';
-import { CoverImage, StatusTag, StarRow, SectionCard, EmptyHint, StatTile } from '../components/Widgets';
+import { CoverImage, SectionCard, EmptyHint } from '../components/Widgets';
+import { DetailHeaderStats } from '../components/DetailStats';
 import { CivilDate } from '../domain/CivilDate';
-import { formatPlaytime, formatTimeOfDay, formatTimestamp } from '../domain/Time';
-import { ACCENT, PAGE_BG, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_TERTIARY } from '../common/Theme';
+import { formatPlaytime, formatTimeOfDay, formatRating, formatCompactPlaytime } from '../domain/Time';
+import {
+  ACCENT, CARD_BG, PAGE_BG, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_TERTIARY, cardShadow, coverColors
+} from '../common/Theme';
 import { GameRoute, SessionEditParams } from '../common/Nav';
-import { SyncService } from '../services/sync/SyncService';
 import { immersiveTitleBar } from '../common/TitleBarOptions';
+import { SyncService } from '../services/sync/SyncService';
 
+/** Scraper-wall detail: full-bleed art, poster, stat strip, content tabs. */
 @Component
 export struct GameDetailPage {
   @Prop gameId: string = '';
   @Consume('pathStack') pathStack: NavPathStack;
   @State game: Game | null = null;
   @State sessions: PlaySession[] = [];
+  @State tab: number = 0;
   @StorageLink('library.revision') @Watch('onRevision') revision: number = 0;
 
   aboutToAppear(): void {
@@ -46,6 +51,23 @@ export struct GameDetailPage {
     return total;
   }
 
+  private lastPlayed(): string {
+    let latest: string = '';
+    for (let i = 0; i < this.sessions.length; i++) {
+      if (this.sessions[i].playedOn > latest) {
+        latest = this.sessions[i].playedOn;
+      }
+    }
+    return latest.length === 0 ? '—' : CivilDate.formatShort(latest);
+  }
+
+  private sourceLabel(game: Game): string {
+    if (game.source === 'steam') {
+      return game.sourceGameId === null ? 'Steam' : `Steam · App ${game.sourceGameId}`;
+    }
+    return '本地';
+  }
+
   private async changeStatus(status: string): Promise<void> {
     const context: common.Context = getContext(this) as common.Context;
     try {
@@ -67,10 +89,7 @@ export struct GameDetailPage {
     AlertDialog.show({
       title: '删除这个游戏？',
       message: '游戏会被标记为删除（墓碑），已记录的会话保留；其他设备也会同步删除。',
-      primaryButton: {
-        value: '取消',
-        action: () => {}
-      },
+      primaryButton: { value: '取消', action: () => {} },
       secondaryButton: {
         value: '删除',
         fontColor: '#A33B3B',
@@ -103,170 +122,249 @@ export struct GameDetailPage {
           onAction: () => {}
         })
       } else {
-        this.content(this.game)
+        Scroll() {
+          Column({ space: 14 }) {
+            this.hero(this.game)
+            this.actions(this.game)
+            DetailHeaderStats({
+              totalSeconds: this.game.importedPlaytimeSeconds + this.localSeconds(),
+              lastPlayed: this.lastPlayed(),
+              status: this.game.status,
+              ratingText: formatRating(this.game.rating),
+              onChangeStatus: (status: string) => {
+                this.changeStatus(status);
+              }
+            })
+            this.tabBar()
+            if (this.tab === 0) {
+              this.overview(this.game)
+            } else {
+              this.records(this.game)
+            }
+          }
+          .width('100%')
+          .padding({ left: 16, right: 16, top: 8, bottom: 40 })
+        }
+        .width('100%')
+        .height('100%')
+        .scrollBar(BarState.Off)
       }
     }
-    .titleBar(immersiveTitleBar(this.game === null ? '游戏' : this.game.title))
+    .titleBar(immersiveTitleBar(''))
     .titleMode(HdsNavDestinationTitleMode.MINI)
     .backgroundColor(PAGE_BG)
   }
 
   @Builder
-  content(game: Game) {
-    Scroll() {
-      Column({ space: 14 }) {
-        this.header(game)
-        this.stats(game)
-        Row({ space: 10 }) {
-          Button('记录游玩')
-            .layoutWeight(1)
-            .height(40)
-            .backgroundColor(ACCENT)
-            .fontColor('#FFFFFF')
-            .fontSize(13)
-            .onClick(() => {
-              const params: SessionEditParams = { gameId: game.id, sessionId: '' };
-              this.pathStack.pushPathByName('sessionEdit', params);
-            })
-          Button('编辑')
-            .layoutWeight(1)
-            .height(40)
-            .backgroundColor('#F1EFF6')
-            .fontColor(ACCENT)
-            .fontSize(13)
-            .onClick(() => {
-              const route: GameRoute = { id: game.id };
-              this.pathStack.pushPathByName('gameEdit', route);
-            })
-          Button('删除')
-            .height(40)
-            .backgroundColor('#FBE7E7')
-            .fontColor('#A33B3B')
-            .fontSize(13)
-            .onClick(() => this.confirmDelete())
-        }
-        .width('100%')
+  hero(game: Game) {
+    Stack({ alignContent: Alignment.BottomStart }) {
+      if (game.coverURL !== null && game.coverURL.length > 0) {
+        Image(game.coverURL)
+          .width('100%')
+          .height(252)
+          .objectFit(ImageFit.Cover)
+      } else {
+        Column()
+          .width('100%')
+          .height(252)
+          .linearGradient({ angle: 135, colors: coverColors(game.title) })
+      }
 
-        if (game.notes !== null && game.notes.length > 0) {
-          SectionCard({ title: '备注' }) {
-            Text(game.notes)
-              .fontSize(13)
-              .fontColor(TEXT_SECONDARY)
-              .width('100%')
-              .lineHeight(20)
+      Column()
+        .width('100%')
+        .height(252)
+        .linearGradient({
+          direction: GradientDirection.Bottom,
+          colors: [['#00000000', 0.0], ['#33000000', 0.35], ['#B3000000', 0.72], ['#D9000000', 1.0]]
+        })
+
+      Row({ space: 12 }) {
+        Column({ space: 6 }) {
+          Text(game.title)
+            .fontSize(23)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#FFFFFF')
+            .maxLines(2)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .shadow({ radius: 8, color: '#66000000', offsetY: 2 })
+
+          Row({ space: 6 }) {
+            Text(game.platformNames.join(' · '))
+              .fontSize(10)
+              .fontColor('#E6FFFFFF')
+            if (game.releaseYear !== null) {
+              Text(`${game.releaseYear}`)
+                .fontSize(10)
+                .fontColor('#B3FFFFFF')
+            }
           }
         }
+        .layoutWeight(1)
+        .alignItems(HorizontalAlign.Start)
 
-        this.sessionSection(game)
+        CoverImage({
+          title: game.title,
+          url: game.coverURL,
+          coverWidth: 64,
+          coverHeight: 86,
+          radius: 10
+        })
+          .shadow({ radius: 12, color: '#66000000', offsetY: 4 })
       }
       .width('100%')
-      .padding({ left: 16, right: 16, top: 0, bottom: 28 })
+      .padding(14)
+      .alignItems(VerticalAlign.Bottom)
     }
     .width('100%')
-    .height('100%')
-    .scrollBar(BarState.Off)
+    .height(252)
+    .borderRadius(20)
+    .clip(true)
+    .shadow(cardShadow())
   }
 
   @Builder
-  header(game: Game) {
-    Row({ space: 14 }) {
-      CoverImage({ title: game.title, url: game.coverURL, coverWidth: 108, coverHeight: 144, radius: 14 })
-
-      Column({ space: 8 }) {
-        Text(game.title)
-          .fontSize(20)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(TEXT_PRIMARY)
-          .maxLines(3)
-
-        Select(GAME_STATUSES.map((status: string) => {
-          const option: SelectOption = { value: statusLabel(status) };
-          return option;
-        }))
-          .selected(GAME_STATUSES.indexOf(game.status))
-          .value(statusLabel(game.status))
-          .font({ size: 12 })
-          .height(30)
-          .backgroundColor('#F1EFF6')
-          .borderRadius(12)
-          .onSelect((index: number) => {
-            this.changeStatus(GAME_STATUSES[index]);
-          })
-
-        Row({ space: 6 }) {
-          StarRow({ rating: game.rating, starSize: 12 })
-          if (game.platformNames.length > 0) {
-            Text(game.platformNames.join(' · '))
-              .fontSize(10)
-              .fontColor(TEXT_TERTIARY)
-          }
+  actions(game: Game) {
+    Row({ space: 10 }) {
+      Button() {
+        Row({ space: 8 }) {
+          SymbolGlyph($r('sys.symbol.play_fill'))
+            .fontSize(16)
+            .fontColor(['#FFFFFF'])
+          Text('记录游玩')
+            .fontSize(14)
+            .fontWeight(FontWeight.Medium)
+            .fontColor('#FFFFFF')
         }
-
-        if (game.tags.length > 0) {
-          Row({ space: 4 }) {
-            ForEach(game.tags.slice(0, 4), (tag: string) => {
-              Text(`#${tag}`)
-                .fontSize(10)
-                .fontColor(ACCENT)
-                .backgroundColor('#F1EFF6')
-                .borderRadius(8)
-                .padding({ left: 6, right: 6, top: 2, bottom: 2 })
-            }, (tag: string) => tag)
-          }
-        }
-
-        Column({ space: 2 }) {
-          if (game.startedAt !== null) {
-            Text(`开始于 ${CivilDate.formatShort(game.startedAt)}`)
-              .fontSize(10)
-              .fontColor(TEXT_TERTIARY)
-          }
-          if (game.completedAt !== null) {
-            Text(`完成于 ${CivilDate.formatShort(game.completedAt)}`)
-              .fontSize(10)
-              .fontColor(TEXT_TERTIARY)
-          }
-        }
-        .alignItems(HorizontalAlign.Start)
       }
-      .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
+      .height(46)
+      .backgroundColor(ACCENT)
+      .borderRadius(23)
+      .onClick(() => {
+        const params: SessionEditParams = { gameId: game.id, sessionId: '' };
+        this.pathStack.pushPathByName('sessionEdit', params);
+      })
+
+      Button() {
+        SymbolGlyph($r('sys.symbol.pencil_line'))
+          .fontSize(18)
+          .fontColor([ACCENT])
+      }
+      .width(46)
+      .height(46)
+      .type(ButtonType.Circle)
+      .backgroundColor('#F1EFF6')
+      .onClick(() => {
+        const route: GameRoute = { id: game.id };
+        this.pathStack.pushPathByName('gameEdit', route);
+      })
+
+      Button() {
+        SymbolGlyph($r('sys.symbol.trash'))
+          .fontSize(18)
+          .fontColor(['#A33B3B'])
+      }
+      .width(46)
+      .height(46)
+      .type(ButtonType.Circle)
+      .backgroundColor('#FBE7E7')
+      .onClick(() => this.confirmDelete())
+    }
+    .width('100%')
+  }
+
+  @Builder
+  tabBar() {
+    Row() {
+      this.tabButton(0, '概览')
+      this.tabButton(1, '记录')
+    }
+    .width('100%')
+    .border({ width: { bottom: 0.5 }, color: '#1A000000' })
+  }
+
+  @Builder
+  tabButton(index: number, label: string) {
+    Column({ space: 7 }) {
+      Text(label)
+        .fontSize(13)
+        .fontWeight(this.tab === index ? FontWeight.Medium : FontWeight.Normal)
+        .fontColor(this.tab === index ? ACCENT : TEXT_SECONDARY)
+      Rect()
+        .width(this.tab === index ? 26 : 0)
+        .height(2)
+        .radius(1)
+        .fill(ACCENT)
+    }
+    .layoutWeight(1)
+    .padding({ top: 6, bottom: 1 })
+    .onClick(() => {
+      this.tab = index;
+    })
+  }
+
+  @Builder
+  overview(game: Game) {
+    SectionCard({ title: '简介' }) {
+      Text(game.notes !== null && game.notes.length > 0
+        ? game.notes
+        : '还没有备注。点右上角编辑，写下对这个游戏的整体印象。')
+        .fontSize(13)
+        .lineHeight(22)
+        .fontColor(game.notes !== null && game.notes.length > 0 ? TEXT_SECONDARY : TEXT_TERTIARY)
+        .width('100%')
+    }
+
+    SectionCard({ title: '基本信息' }) {
+      Column({ space: 11 }) {
+        this.infoRow('平台', game.platformNames.join(' · '))
+        this.infoRow('发行年份', game.releaseYear === null ? '—' : `${game.releaseYear}`)
+        this.infoRow('开始日期', game.startedAt === null ? '—' : CivilDate.formatFull(game.startedAt))
+        this.infoRow('完成日期', game.completedAt === null ? '—' : CivilDate.formatFull(game.completedAt))
+        this.infoRow('来源', this.sourceLabel(game))
+        this.infoRow('标签', game.tags.length === 0 ? '—' : game.tags.join(' · '))
+        this.infoRow('类型', game.genres.length === 0 ? '—' : game.genres.join(' · '))
+        this.infoRow('导入时长', game.importedPlaytimeSeconds > 0
+          ? formatCompactPlaytime(game.importedPlaytimeSeconds) : '—')
+        this.infoRow('添加时间', CivilDate.formatFull(CivilDate.fromDate(new Date(Date.parse(game.createdAt)))))
+      }
+      .width('100%')
+    }
+  }
+
+  @Builder
+  infoRow(label: string, value: string) {
+    Row({ space: 12 }) {
+      Text(label)
+        .fontSize(11)
+        .fontColor(TEXT_TERTIARY)
+        .width(72)
+      Text(value)
+        .fontSize(12)
+        .fontColor(TEXT_PRIMARY)
+        .layoutWeight(1)
+        .textAlign(TextAlign.End)
+        .maxLines(2)
     }
     .width('100%')
     .alignItems(VerticalAlign.Top)
-    .padding(14)
-    .backgroundColor('#FFFFFF')
-    .borderRadius(18)
   }
 
   @Builder
-  stats(game: Game) {
-    Row({ space: 10 }) {
-      StatTile({ label: '累计', value: formatPlaytime(game.importedPlaytimeSeconds + this.localSeconds()) })
-      StatTile({ label: '本地会话', value: formatPlaytime(this.localSeconds()) })
-    }
-    .width('100%')
-
-    Row({ space: 10 }) {
-      StatTile({ label: '导入时长', value: game.importedPlaytimeSeconds > 0 ? formatPlaytime(game.importedPlaytimeSeconds) : '—' })
-      StatTile({ label: '会话数', value: `${this.sessions.length}` })
-    }
-    .width('100%')
-  }
-
-  @Builder
-  sessionSection(game: Game) {
-    SectionCard({ title: '游玩记录' }) {
+  records(game: Game) {
+    SectionCard({ title: `游玩记录（${this.sessions.length}）` }) {
       if (this.sessions.length === 0) {
-        Column({ space: 8 }) {
-          Text('还没有记录。每次游玩后手动添加一条，统计和热力图都来自这些记录。')
+        Column({ space: 10 }) {
+          Text('还没有记录。每次游玩后手动添加一条，统计和趋势都来自这些记录。')
             .fontSize(12)
             .fontColor(TEXT_SECONDARY)
+            .width('100%')
           Button('记录第一次游玩')
-            .height(34)
+            .height(36)
             .fontSize(12)
             .backgroundColor(ACCENT)
             .fontColor('#FFFFFF')
+            .borderRadius(18)
             .onClick(() => {
               const params: SessionEditParams = { gameId: game.id, sessionId: '' };
               this.pathStack.pushPathByName('sessionEdit', params);
@@ -278,27 +376,37 @@ export struct GameDetailPage {
         Column({ space: 0 }) {
           ForEach(this.sessions, (session: PlaySession, index: number) => {
             Row({ space: 10 }) {
-              Column({ space: 2 }) {
+              Column({ space: 3 }) {
                 Text(CivilDate.formatFull(session.playedOn))
                   .fontSize(12)
                   .fontWeight(FontWeight.Medium)
                   .fontColor(TEXT_PRIMARY)
-                Text(session.startedAt !== null && session.endedAt !== null
-                  ? `${formatTimeOfDay(Date.parse(session.startedAt))}–${formatTimeOfDay(Date.parse(session.endedAt))}`
-                  : (session.platformName === null ? '' : session.platformName))
-                  .fontSize(10)
-                  .fontColor(TEXT_TERTIARY)
+                Row({ space: 6 }) {
+                  Text(session.startedAt !== null && session.endedAt !== null
+                    ? `${formatTimeOfDay(Date.parse(session.startedAt))}–${formatTimeOfDay(Date.parse(session.endedAt))}`
+                    : (session.platformName === null ? '手动记录' : session.platformName))
+                    .fontSize(10)
+                    .fontColor(TEXT_TERTIARY)
+                  if (session.note !== null && session.note.length > 0) {
+                    Text(session.note)
+                      .fontSize(10)
+                      .fontColor(TEXT_SECONDARY)
+                      .maxLines(1)
+                      .textOverflow({ overflow: TextOverflow.Ellipsis })
+                  }
+                }
               }
               .alignItems(HorizontalAlign.Start)
               .layoutWeight(1)
 
               Text(formatPlaytime(session.durationSeconds))
                 .fontSize(12)
-                .fontColor(TEXT_SECONDARY)
+                .fontWeight(FontWeight.Medium)
+                .fontColor(TEXT_PRIMARY)
 
-              Text('删除')
-                .fontSize(10)
-                .fontColor('#A33B3B')
+              SymbolGlyph($r('sys.symbol.trash'))
+                .fontSize(15)
+                .fontColor(['#A33B3B'])
                 .onClick(async () => {
                   const context: common.Context = getContext(this) as common.Context;
                   try {
@@ -312,15 +420,34 @@ export struct GameDetailPage {
                 })
             }
             .width('100%')
-            .padding({ top: 8, bottom: 8 })
+            .padding({ top: 10, bottom: 10 })
             .onClick(() => {
               const params: SessionEditParams = { gameId: session.gameId, sessionId: session.id };
               this.pathStack.pushPathByName('sessionEdit', params);
             })
             if (index < this.sessions.length - 1) {
-              Divider().color('#F0EEF4')
+              Divider().color('#14000000')
             }
           }, (session: PlaySession) => session.id)
+
+          Button() {
+            Row({ space: 6 }) {
+              SymbolGlyph($r('sys.symbol.plus'))
+                .fontSize(13)
+                .fontColor([ACCENT])
+              Text('记录游玩')
+                .fontSize(12)
+                .fontColor(ACCENT)
+            }
+          }
+          .height(34)
+          .backgroundColor('#F1EFF6')
+          .borderRadius(17)
+          .margin({ top: 8 })
+          .onClick(() => {
+            const params: SessionEditParams = { gameId: game.id, sessionId: '' };
+            this.pathStack.pushPathByName('sessionEdit', params);
+          })
         }
         .width('100%')
       }

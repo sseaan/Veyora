@@ -109,20 +109,24 @@ export struct LibraryPage {
   }
 
   private subtitle(): string {
-    if (this.games.length === 0) {
-      return '本地优先 · 离线可用';
-    }
     let total: number = 0;
     for (let i = 0; i < this.games.length; i++) {
       total += this.games[i].importedPlaytimeSeconds + this.totalSeconds(this.games[i].id);
     }
-    return `${this.games.length} 个游戏 · ${formatCompactPlaytime(total)}`;
+    return `${this.games.length} 个游戏 · 累计 ${formatCompactPlaytime(total)}`;
   }
 
   build() {
     Column({ space: 0 }) {
       this.searchRow()
       this.filterRow()
+      if (this.games.length > 0) {
+        Text(this.subtitle())
+          .fontSize(11)
+          .fontColor(TEXT_TERTIARY)
+          .width('100%')
+          .padding({ left: 18, right: 18, bottom: 8 })
+      }
       if (this.games.length === 0) {
         EmptyHint({
           title: '还没有游戏',
