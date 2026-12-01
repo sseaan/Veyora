@@ -11,8 +11,7 @@
             "caseSensitiveCheck": true,
             "useNormalizedOHMUrl": true
           }
-        },
-        "signingConfig": "default"
+        }
       }
     ],
     "buildModeSet": [
@@ -21,21 +20,6 @@
       },
       {
         "name": "release"
-      }
-    ],
-    "signingConfigs": [
-      {
-        "name": "default",
-        "type": "HarmonyOS",
-        "material": {
-          "certpath": "./.sign/veyora.cer",
-          "keyAlias": "openharmony application release",
-          "keyPassword": "123456",
-          "profile": "./.sign/veyora.p7b",
-          "signAlg": "SHA256withECDSA",
-          "storeFile": "./.sign/OpenHarmony.p12",
-          "storePassword": "123456"
-        }
       }
     ]
   },

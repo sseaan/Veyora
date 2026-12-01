@@ -15,17 +15,10 @@ export PATH="${DEVECO_HOME}/Contents/tools/node/bin:${JAVA_HOME}/bin:${SDK_HOME}
 
 cd "$(dirname "$0")/.."
 
-"$(dirname "$0")/setup-signing.sh"
-
 "${HVIGOR}" assembleHap --mode module -p product=default -p buildMode=debug --no-daemon
 "${HVIGOR}" assembleHap --mode module -p module=entry@ohosTest -p product=default -p buildMode=debug --no-daemon
 
-APP_HAP="entry/build/default/outputs/default/entry-default-signed.hap"
-TEST_HAP="entry/build/default/outputs/ohosTest/entry-ohosTest-signed.hap"
-if [[ ! -f "${TEST_HAP}" ]]; then
-  TEST_HAP="entry/build/default/outputs/ohosTest/entry-ohosTest-unsigned.hap"
-fi
-"${HDC}" install -r "${APP_HAP}"
-"${HDC}" install -r "${TEST_HAP}"
+"${HDC}" install -r entry/build/default/outputs/default/entry-default-unsigned.hap
+"${HDC}" install -r entry/build/default/outputs/ohosTest/entry-ohosTest-unsigned.hap
 
 "${HDC}" shell aa test -b dev.veyora.app -m entry_test -s unittest OpenHarmonyTestRunner -s timeout 60000
