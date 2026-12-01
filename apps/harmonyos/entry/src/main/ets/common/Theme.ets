@@ -6,6 +6,28 @@
 export const ACCENT: string = '#6F5AE7';
 export const ACCENT_SOFT: string = '#EFEBFF';
 
+/** Theme-aware surfaces. Every one has a dark variant in resources/dark. */
+export const CHIP_BG: ResourceColor = $r('app.color.chip_bg');
+export const CARD_ALT_BG: ResourceColor = $r('app.color.card_alt_bg');
+export const ACCENT_SOFT_BG: ResourceColor = $r('app.color.accent_soft_bg');
+export const ACCENT_SOFT_BORDER: ResourceColor = $r('app.color.accent_soft_border');
+export const ON_ACCENT: ResourceColor = $r('app.color.on_accent');
+export const DANGER_TEXT: ResourceColor = $r('app.color.danger_text');
+export const DANGER_SOFT_BG: ResourceColor = $r('app.color.danger_soft_bg');
+export const SUCCESS_TEXT: ResourceColor = $r('app.color.success_text');
+export const SUCCESS_SOFT_BG: ResourceColor = $r('app.color.success_soft_bg');
+export const WARNING_TEXT: ResourceColor = $r('app.color.warning_text');
+export const WARNING_SOFT_BG: ResourceColor = $r('app.color.warning_soft_bg');
+export const NEUTRAL_TEXT: ResourceColor = $r('app.color.neutral_text');
+export const NEUTRAL_SOFT_BG: ResourceColor = $r('app.color.neutral_soft_bg');
+export const STAR_COLOR: ResourceColor = $r('app.color.star');
+export const HEAT_0: ResourceColor = $r('app.color.heat_0');
+export const HEAT_1: ResourceColor = $r('app.color.heat_1');
+export const HEAT_2: ResourceColor = $r('app.color.heat_2');
+export const HEAT_3: ResourceColor = $r('app.color.heat_3');
+export const HEAT_4: ResourceColor = $r('app.color.heat_4');
+export const SCRIM_LIGHT: ResourceColor = $r('app.color.scrim_light');
+
 export const TEXT_PRIMARY: ResourceColor = $r('sys.color.font_primary');
 export const TEXT_SECONDARY: ResourceColor = $r('sys.color.font_secondary');
 export const TEXT_TERTIARY: ResourceColor = $r('sys.color.font_tertiary');
@@ -25,23 +47,23 @@ export function cardShadow(): ShadowOptions {
   return { radius: 18, color: '#14000000', offsetX: 0, offsetY: 6 };
 }
 
-export function statusColor(status: string): string {
+export function statusColor(status: string): ResourceColor {
   switch (status) {
-    case 'playing': return '#5B45D6';
-    case 'completed': return '#1F7A4D';
-    case 'paused': return '#8A6400';
-    case 'dropped': return '#A33B3B';
-    default: return '#5F5C6B';
+    case 'playing': return ACCENT;
+    case 'completed': return SUCCESS_TEXT;
+    case 'paused': return WARNING_TEXT;
+    case 'dropped': return DANGER_TEXT;
+    default: return NEUTRAL_TEXT;
   }
 }
 
-export function statusBackground(status: string): string {
+export function statusBackground(status: string): ResourceColor {
   switch (status) {
-    case 'playing': return '#EFEBFF';
-    case 'completed': return '#E4F5EB';
-    case 'paused': return '#FBF1DC';
-    case 'dropped': return '#FBE7E7';
-    default: return '#EFEDF3';
+    case 'playing': return ACCENT_SOFT_BG;
+    case 'completed': return SUCCESS_SOFT_BG;
+    case 'paused': return WARNING_SOFT_BG;
+    case 'dropped': return DANGER_SOFT_BG;
+    default: return NEUTRAL_SOFT_BG;
   }
 }
 

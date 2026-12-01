@@ -6,7 +6,10 @@ import { SessionStore, SessionDraft, emptySessionDraft } from '../data/SessionSt
 import { CivilDate } from '../domain/CivilDate';
 import { isoOfDate, formatPlaytime, formatTimeOfDay } from '../domain/Time';
 import { SectionCard } from '../components/Widgets';
-import { ACCENT, PAGE_BG, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_TERTIARY } from '../common/Theme';
+import {
+  ACCENT, CHIP_BG, DANGER_TEXT, PAGE_BG, TEXT_PRIMARY, TEXT_SECONDARY,
+  TEXT_TERTIARY
+} from '../common/Theme';
 import { SessionEditParams } from '../common/Nav';
 import { immersiveTitleBar } from '../common/TitleBarOptions';
 import { SyncService } from '../services/sync/SyncService';
@@ -198,7 +201,7 @@ export struct SessionEditPage {
                     .value(this.game() === null ? '选择游戏' : (this.game() as Game).title)
                     .font({ size: 12 })
                     .height(32)
-                    .backgroundColor('#F1EFF6')
+                    .backgroundColor(CHIP_BG)
                     .borderRadius(10)
                     .onSelect((index: number) => {
                       this.gameId = this.games[index].id;
@@ -241,7 +244,7 @@ export struct SessionEditPage {
                       Button(`${preset} 分`)
                         .fontSize(11)
                         .height(30)
-                        .backgroundColor('#F1EFF6')
+                        .backgroundColor(CHIP_BG)
                         .fontColor(ACCENT)
                         .onClick(() => {
                           this.hours = Math.floor(preset / 60);
@@ -288,7 +291,7 @@ export struct SessionEditPage {
                   Blank()
                   Text(this.durationSeconds() > 0 ? formatPlaytime(this.durationSeconds()) : '无效')
                     .fontSize(12)
-                    .fontColor(this.durationSeconds() > 0 ? TEXT_SECONDARY : '#A33B3B')
+                    .fontColor(this.durationSeconds() > 0 ? TEXT_SECONDARY : DANGER_TEXT)
                 }
                 .width('100%')
               }
@@ -305,7 +308,9 @@ export struct SessionEditPage {
                 TextInput({ text: this.platformName, placeholder: 'Steam' })
                   .height(38)
                   .fontSize(12)
-                  .backgroundColor('#FBFAFD')
+                  .fontColor(TEXT_PRIMARY)
+                  .placeholderColor(TEXT_TERTIARY)
+                  .backgroundColor(CHIP_BG)
                   .borderRadius(10)
                   .onChange((value: string) => {
                     this.platformName = value;
@@ -314,7 +319,9 @@ export struct SessionEditPage {
                 TextArea({ text: this.note, placeholder: '这次游玩做了什么？' })
                   .height(90)
                   .fontSize(12)
-                  .backgroundColor('#FBFAFD')
+                  .fontColor(TEXT_PRIMARY)
+                  .placeholderColor(TEXT_TERTIARY)
+                  .backgroundColor(CHIP_BG)
                   .onChange((value: string) => {
                     this.note = value;
                   })
@@ -325,7 +332,7 @@ export struct SessionEditPage {
             if (this.error.length > 0) {
               Text(this.error)
                 .fontSize(11)
-                .fontColor('#A33B3B')
+                .fontColor(DANGER_TEXT)
             }
 
             Button(this.params.sessionId.length === 0 ? '保存' : '更新')
@@ -373,7 +380,7 @@ export struct SessionEditPage {
           .width(30)
           .height(30)
           .fontSize(16)
-          .backgroundColor('#F1EFF6')
+          .backgroundColor(CHIP_BG)
           .fontColor(ACCENT)
           .onClick(() => step(-1))
         Text(`${value}`)
@@ -386,7 +393,7 @@ export struct SessionEditPage {
           .width(30)
           .height(30)
           .fontSize(14)
-          .backgroundColor('#F1EFF6')
+          .backgroundColor(CHIP_BG)
           .fontColor(ACCENT)
           .onClick(() => step(1))
       }

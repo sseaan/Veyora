@@ -8,7 +8,7 @@ import { EmptyHint, GameCoverCard, GameHeroRow } from '../components/Widgets';
 import { CivilDate } from '../domain/CivilDate';
 import { formatCompactPlaytime } from '../domain/Time';
 import {
-  ACCENT, PAGE_BG, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_TERTIARY, CONTENT_BOTTOM_INSET
+  ACCENT, CARD_BG, CHIP_BG, CONTENT_BOTTOM_INSET, PAGE_BG, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_TERTIARY
 } from '../common/Theme';
 import { GameRoute } from '../common/Nav';
 
@@ -238,7 +238,7 @@ export struct LibraryPage {
       Search({ value: this.query, placeholder: '搜索名称、标签、平台' })
         .height(38)
         .layoutWeight(1)
-        .backgroundColor('#FFFFFF')
+        .backgroundColor(CARD_BG)
         .borderRadius(12)
         .onChange((value: string) => {
           this.query = value;
@@ -252,7 +252,7 @@ export struct LibraryPage {
         .value(SORT_LABELS[this.sortIndex])
         .font({ size: 12 })
         .height(38)
-        .backgroundColor('#FFFFFF')
+        .backgroundColor(CARD_BG)
         .borderRadius(12)
         .margin({ left: 8 })
         .onSelect((index: number) => {
@@ -271,7 +271,7 @@ export struct LibraryPage {
         this.layoutChip('grid', '卡片')
       }
       .padding(3)
-      .backgroundColor('#FFFFFF')
+      .backgroundColor(CARD_BG)
       .borderRadius(12)
 
       if (this.layout === 'grid') {
@@ -280,7 +280,7 @@ export struct LibraryPage {
           this.columnChip(3, '3')
         }
         .padding(3)
-        .backgroundColor('#FFFFFF')
+        .backgroundColor(CARD_BG)
         .borderRadius(12)
       }
 
@@ -299,7 +299,7 @@ export struct LibraryPage {
     Text(label)
       .fontSize(11)
       .fontWeight(this.layout === value ? FontWeight.Medium : FontWeight.Normal)
-      .fontColor(this.layout === value ? '#FFFFFF' : TEXT_SECONDARY)
+      .fontColor(this.layout === value ? '#FFFFFF' : TEXT_PRIMARY)
       .backgroundColor(this.layout === value ? ACCENT : '#00000000')
       .borderRadius(9)
       .padding({ left: 10, right: 10, top: 5, bottom: 5 })
@@ -314,7 +314,7 @@ export struct LibraryPage {
     Text(label)
       .fontSize(11)
       .fontWeight(this.columns === value ? FontWeight.Medium : FontWeight.Normal)
-      .fontColor(this.columns === value ? '#FFFFFF' : TEXT_SECONDARY)
+      .fontColor(this.columns === value ? '#FFFFFF' : TEXT_PRIMARY)
       .backgroundColor(this.columns === value ? ACCENT : '#00000000')
       .borderRadius(9)
       .padding({ left: 10, right: 10, top: 5, bottom: 5 })
@@ -345,8 +345,8 @@ export struct LibraryPage {
     Text(label)
       .fontSize(12)
       .fontWeight(this.statusFilter === value ? FontWeight.Medium : FontWeight.Normal)
-      .fontColor(this.statusFilter === value ? '#FFFFFF' : TEXT_SECONDARY)
-      .backgroundColor(this.statusFilter === value ? ACCENT : '#FFFFFF')
+      .fontColor(this.statusFilter === value ? '#FFFFFF' : TEXT_PRIMARY)
+      .backgroundColor(this.statusFilter === value ? ACCENT : CHIP_BG)
       .borderRadius(14)
       .padding({ left: 12, right: 12, top: 6, bottom: 6 })
       .onClick(() => {

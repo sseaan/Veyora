@@ -10,7 +10,8 @@ import {
   formatPlaytime, formatTimeOfDay, formatRating, formatCompactPlaytime, formatTimestamp
 } from '../domain/Time';
 import {
-  ACCENT, CARD_BG, PAGE_BG, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_TERTIARY, cardShadow, coverColors
+  ACCENT, ACCENT_SOFT_BG, ACCENT_SOFT_BORDER, CARD_ALT_BG, CARD_BG, CHIP_BG, DANGER_SOFT_BG,
+  DANGER_TEXT, DIVIDER, PAGE_BG, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_TERTIARY, cardShadow, coverColors
 } from '../common/Theme';
 import { GameRoute, SessionEditParams } from '../common/Nav';
 import { immersiveTitleBar } from '../common/TitleBarOptions';
@@ -77,7 +78,7 @@ export struct GameDetailPage {
 
   private async refreshMetadata(force: boolean): Promise<void> {
     const game: Game | null = this.game;
-    if (game === null) {
+    if (game === null || this.metadataBusy) {
       return;
     }
     const context: common.Context = getContext(this) as common.Context;
@@ -230,7 +231,7 @@ export struct GameDetailPage {
       primaryButton: { value: '取消', action: () => {} },
       secondaryButton: {
         value: '删除',
-        fontColor: '#A33B3B',
+        fontColor: DANGER_TEXT,
         action: async () => {
           const context: common.Context = getContext(this) as common.Context;
           try {
@@ -388,13 +389,14 @@ export struct GameDetailPage {
 
       Button() {
         SymbolGlyph($r('sys.symbol.pencil_line'))
-          .fontSize(18)
+          .fontSize(19)
           .fontColor([ACCENT])
       }
       .width(46)
       .height(46)
       .type(ButtonType.Circle)
-      .backgroundColor('#F1EFF6')
+      .backgroundColor(ACCENT_SOFT_BG)
+      .border({ width: 0.5, color: ACCENT_SOFT_BORDER })
       .onClick(() => {
         const route: GameRoute = { id: game.id };
         this.pathStack.pushPathByName('gameEdit', route);
@@ -402,13 +404,13 @@ export struct GameDetailPage {
 
       Button() {
         SymbolGlyph($r('sys.symbol.trash'))
-          .fontSize(18)
-          .fontColor(['#A33B3B'])
+          .fontSize(19)
+          .fontColor([DANGER_TEXT])
       }
       .width(46)
       .height(46)
       .type(ButtonType.Circle)
-      .backgroundColor('#FBE7E7')
+      .backgroundColor(DANGER_SOFT_BG)
       .onClick(() => this.confirmDelete())
     }
     .width('100%')
@@ -421,7 +423,7 @@ export struct GameDetailPage {
       this.tabButton(1, '记录')
     }
     .width('100%')
-    .border({ width: { bottom: 0.5 }, color: '#1A000000' })
+    .border({ width: { bottom: 0.5 }, color: DIVIDER })
   }
 
   @Builder
@@ -430,7 +432,7 @@ export struct GameDetailPage {
       Text(label)
         .fontSize(13)
         .fontWeight(this.tab === index ? FontWeight.Medium : FontWeight.Normal)
-        .fontColor(this.tab === index ? ACCENT : TEXT_SECONDARY)
+        .fontColor(this.tab === index ? ACCENT : TEXT_PRIMARY)
       Rect()
         .width(this.tab === index ? 26 : 0)
         .height(2)
@@ -446,31 +448,125 @@ export struct GameDetailPage {
 
   @Builder
   overview(game: Game) {
-    SectionCard({ title: '简介' }) {
-      Text(game.notes !== null && game.notes.length > 0
-        ? game.notes
-        : '还没有备注。点右上角编辑，写下对这个游戏的整体印象。')
-        .fontSize(13)
-        .lineHeight(22)
-        .fontColor(game.notes !== null && game.notes.length > 0 ? TEXT_SECONDARY : TEXT_TERTIARY)
-        .width('100%')
-    }
-
-    SectionCard({ title: '基本信息' }) {
-      Column({ space: 11 }) {
-        this.infoRow('平台', game.platformNames.join(' · '))
-        this.infoRow('发行年份', game.releaseYear === null ? '—' : `${game.releaseYear}`)
-        this.infoRow('开始日期', game.startedAt === null ? '—' : CivilDate.formatFull(game.startedAt))
-        this.infoRow('完成日期', game.completedAt === null ? '—' : CivilDate.formatFull(game.completedAt))
-        this.infoRow('来源', this.sourceLabel(game))
-        this.infoRow('标签', game.tags.length === 0 ? '—' : game.tags.join(' · '))
-        this.infoRow('类型', game.genres.length === 0 ? '—' : game.genres.join(' · '))
-        this.infoRow('导入时长', game.importedPlaytimeSeconds > 0
-          ? formatCompactPlaytime(game.importedPlaytimeSeconds) : '—')
-        this.infoRow('添加时间', CivilDate.formatFull(CivilDate.fromDate(new Date(Date.parse(game.createdAt)))))
+    SectionCard({ title: '关于这款游戏' }) {
+      Column({ space: 10 }) {
+        if (game.notes !== null && game.notes.length > 0) {
+          Text(game.notes)
+            .fontSize(13)
+            .lineHeight(22)
+            .fontColor(TEXT_PRIMARY)
+            .width('100%')
+        } else {
+          Row({ space: 12 }) {
+            Text('还没有备注。记下整体印象、通关感想，或下一步想玩什么。')
+              .fontSize(12)
+              .lineHeight(20)
+              .fontColor(TEXT_SECONDARY)
+              .layoutWeight(1)
+            Button('添加备注')
+              .fontSize(11)
+              .height(30)
+              .backgroundColor(CHIP_BG)
+              .fontColor(ACCENT)
+              .onClick(() => {
+                const route: GameRoute = { id: game.id };
+                this.pathStack.pushPathByName('gameEdit', route);
+              })
+          }
+          .width('100%')
+          .alignItems(VerticalAlign.Center)
+        }
       }
       .width('100%')
     }
+
+    SectionCard({ title: '基本信息' }) {
+      Column({ space: 10 }) {
+        Row({ space: 10 }) {
+          this.factTile('平台', game.platformNames.length === 0 ? '未填写' : game.platformNames.join(' · '))
+          this.factTile('发行年份', game.releaseYear === null ? '未填写' : `${game.releaseYear} 年`)
+        }
+        .width('100%')
+
+        Row({ space: 10 }) {
+          this.factTile('开始日期', game.startedAt === null ? '未填写' : CivilDate.formatFull(game.startedAt))
+          this.factTile('完成日期', game.completedAt === null ? '未填写' : CivilDate.formatFull(game.completedAt))
+        }
+        .width('100%')
+
+        Row({ space: 10 }) {
+          this.factTile('来源', this.sourceLabel(game))
+          this.factTile('导入时长', game.importedPlaytimeSeconds > 0
+            ? formatCompactPlaytime(game.importedPlaytimeSeconds) : '无')
+        }
+        .width('100%')
+
+        Row({ space: 10 }) {
+          this.factTile('游玩记录', `${this.sessions.length} 次`)
+          this.factTile('添加时间',
+            CivilDate.formatFull(CivilDate.fromDate(new Date(Date.parse(game.createdAt)))))
+        }
+        .width('100%')
+      }
+      .width('100%')
+    }
+
+    if (game.tags.length > 0 || game.genres.length > 0) {
+      SectionCard({ title: '标签与类型' }) {
+        Column({ space: 12 }) {
+          if (game.tags.length > 0) {
+            this.chipGroup('标签', game.tags, false)
+          }
+          if (game.genres.length > 0) {
+            this.chipGroup('类型', game.genres, true)
+          }
+        }
+        .width('100%')
+      }
+    }
+  }
+
+  @Builder
+  factTile(label: string, value: string) {
+    Column({ space: 4 }) {
+      Text(label)
+        .fontSize(10)
+        .fontColor(TEXT_TERTIARY)
+      Text(value)
+        .fontSize(13)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(TEXT_PRIMARY)
+        .maxLines(2)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+    }
+    .alignItems(HorizontalAlign.Start)
+    .layoutWeight(1)
+    .padding({ left: 12, right: 12, top: 10, bottom: 10 })
+    .backgroundColor(CARD_ALT_BG)
+    .borderRadius(12)
+  }
+
+  @Builder
+  chipGroup(label: string, values: string[], accent: boolean) {
+    Column({ space: 6 }) {
+      Text(label)
+        .fontSize(10)
+        .fontColor(TEXT_TERTIARY)
+      Flex({ wrap: FlexWrap.Wrap }) {
+        ForEach(values, (value: string) => {
+          Text(value)
+            .fontSize(11)
+            .fontColor(accent ? ACCENT : TEXT_PRIMARY)
+            .backgroundColor(accent ? ACCENT_SOFT_BG : CHIP_BG)
+            .borderRadius(9)
+            .padding({ left: 9, right: 9, top: 4, bottom: 4 })
+            .margin({ right: 6, bottom: 6 })
+        }, (value: string) => value)
+      }
+      .width('100%')
+    }
+    .alignItems(HorizontalAlign.Start)
+    .width('100%')
   }
 
   @Builder
@@ -494,9 +590,8 @@ export struct GameDetailPage {
             Button(this.metadataBusy ? '更新中…' : '刷新元数据')
               .fontSize(10)
               .height(28)
-              .backgroundColor('#F1EFF6')
+              .backgroundColor(CHIP_BG)
               .fontColor(ACCENT)
-              .enabled(!this.metadataBusy && this.hasSteamKey)
               .onClick(() => this.refreshMetadata(true))
           }
           .width('100%')
@@ -516,20 +611,20 @@ export struct GameDetailPage {
             Button('更换封面')
               .fontSize(10)
               .height(28)
-              .backgroundColor('#F1EFF6')
+              .backgroundColor(CHIP_BG)
               .fontColor(ACCENT)
               .onClick(() => this.openArtwork(SGDB_GRID))
             Button('更换横幅')
               .fontSize(10)
               .height(28)
-              .backgroundColor('#F1EFF6')
+              .backgroundColor(CHIP_BG)
               .fontColor(ACCENT)
               .onClick(() => this.openArtwork(SGDB_HERO))
             if (game.artworkAttribution !== null) {
               Button('恢复官方图')
                 .fontSize(10)
                 .height(28)
-                .backgroundColor('#F1EFF6')
+                .backgroundColor(CHIP_BG)
                 .fontColor(TEXT_SECONDARY)
                 .onClick(() => this.resetArtwork())
             }
@@ -561,20 +656,20 @@ export struct GameDetailPage {
                 Button('封面')
                   .fontSize(10)
                   .height(28)
-                  .backgroundColor(this.artworkKind === SGDB_GRID ? ACCENT : '#F1EFF6')
+                  .backgroundColor(this.artworkKind === SGDB_GRID ? ACCENT : CHIP_BG)
                   .fontColor(this.artworkKind === SGDB_GRID ? '#FFFFFF' : TEXT_SECONDARY)
                   .onClick(() => this.openArtwork(SGDB_GRID))
                 Button('横幅')
                   .fontSize(10)
                   .height(28)
-                  .backgroundColor(this.artworkKind === SGDB_HERO ? ACCENT : '#F1EFF6')
+                  .backgroundColor(this.artworkKind === SGDB_HERO ? ACCENT : CHIP_BG)
                   .fontColor(this.artworkKind === SGDB_HERO ? '#FFFFFF' : TEXT_SECONDARY)
                   .onClick(() => this.openArtwork(SGDB_HERO))
                 Blank()
                 Button('关闭')
                   .fontSize(10)
                   .height(28)
-                  .backgroundColor('#F1EFF6')
+                  .backgroundColor(CHIP_BG)
                   .fontColor(TEXT_SECONDARY)
                   .onClick(() => {
                     this.artworkOpen = false;
@@ -592,11 +687,11 @@ export struct GameDetailPage {
                 Column({ space: 6 }) {
                   Text(this.artworkError)
                     .fontSize(10)
-                    .fontColor('#A33B3B')
+                    .fontColor(DANGER_TEXT)
                   Button('重试')
                     .fontSize(10)
                     .height(28)
-                    .backgroundColor('#F1EFF6')
+                    .backgroundColor(CHIP_BG)
                     .fontColor(ACCENT)
                     .onClick(() => this.loadArtwork(true))
                 }
@@ -634,7 +729,7 @@ export struct GameDetailPage {
             }
             .width('100%')
             .padding(10)
-            .backgroundColor('#FBFAFD')
+            .backgroundColor(CARD_ALT_BG)
             .borderRadius(10)
           }
         }
@@ -721,7 +816,7 @@ export struct GameDetailPage {
 
               SymbolGlyph($r('sys.symbol.trash'))
                 .fontSize(15)
-                .fontColor(['#A33B3B'])
+                .fontColor([DANGER_TEXT])
                 .onClick(async () => {
                   const context: common.Context = getContext(this) as common.Context;
                   try {
@@ -741,7 +836,7 @@ export struct GameDetailPage {
               this.pathStack.pushPathByName('sessionEdit', params);
             })
             if (index < this.sessions.length - 1) {
-              Divider().color('#14000000')
+              Divider().color(DIVIDER)
             }
           }, (session: PlaySession) => session.id)
 
@@ -756,7 +851,7 @@ export struct GameDetailPage {
             }
           }
           .height(34)
-          .backgroundColor('#F1EFF6')
+          .backgroundColor(CHIP_BG)
           .borderRadius(17)
           .margin({ top: 8 })
           .onClick(() => {

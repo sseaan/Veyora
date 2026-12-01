@@ -1,7 +1,10 @@
 import { Game, portraitCoverURL, heroCoverURL } from '../domain/Models';
 import { statusLabel } from '../domain/Models';
 import { formatCompactPlaytime, formatRating } from '../domain/Time';
-import { statusColor, statusBackground, coverColors, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_TERTIARY, ACCENT, CARD_BG, cardShadow } from '../common/Theme';
+import {
+  ACCENT, CARD_BG, STAR_COLOR, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_TERTIARY, cardShadow,
+  coverColors, statusBackground, statusColor
+} from '../common/Theme';
 
 @Component
 export struct StatusTag {
@@ -34,7 +37,7 @@ export struct StarRow {
       ForEach([0, 1, 2, 3, 4], (index: number) => {
         Text(this.starFor(index))
           .fontSize(this.starSize)
-          .fontColor('#F2A43A')
+          .fontColor(STAR_COLOR)
       })
     }
   }
@@ -112,7 +115,7 @@ export struct GameRowView {
         Text(this.game.title)
           .fontSize(15)
           .fontWeight(FontWeight.Medium)
-          .fontColor('#1C1B22')
+          .fontColor(TEXT_PRIMARY)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
         Row({ space: 6 }) {
@@ -296,7 +299,7 @@ export struct StatTile {
       Text(this.value)
         .fontSize(16)
         .fontWeight(FontWeight.Bold)
-        .fontColor('#1C1B22')
+        .fontColor(TEXT_PRIMARY)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
       if (this.detail.length > 0) {

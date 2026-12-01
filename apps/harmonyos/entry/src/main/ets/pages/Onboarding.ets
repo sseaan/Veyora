@@ -1,6 +1,8 @@
 import { common } from '@kit.AbilityKit';
 import { router } from '@kit.ArkUI';
-import { ACCENT, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_TERTIARY } from '../common/Theme';
+import {
+  ACCENT, ACCENT_SOFT_BG, CARD_BG, DANGER_TEXT, NEUTRAL_SOFT_BG, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_TERTIARY
+} from '../common/Theme';
 import { Settings } from '../data/Settings';
 import { SyncService } from '../services/sync/SyncService';
 
@@ -25,6 +27,9 @@ struct Onboarding {
   }
 
   private async connect(): Promise<void> {
+    if (this.connecting) {
+      return;
+    }
     this.error = '';
     this.connecting = true;
     const context: common.Context = getContext(this) as common.Context;
@@ -59,7 +64,7 @@ struct Onboarding {
               .width(this.step === index ? 22 : 6)
               .height(6)
               .radius(3)
-              .fill(this.step === index ? ACCENT : '#D8D5E2')
+              .fill(this.step === index ? ACCENT : NEUTRAL_SOFT_BG)
           }, (index: number) => index.toString())
         }
         .width('100%')
@@ -80,7 +85,7 @@ struct Onboarding {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor('#F7F6FA')
+    .backgroundColor($r('app.color.onboarding_bg'))
     .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
   }
 
@@ -168,7 +173,7 @@ struct Onboarding {
       TextInput({ text: this.serverURL, placeholder: 'http://127.0.0.1:8787' })
         .height(44)
         .fontSize(13)
-        .backgroundColor('#FFFFFF')
+        .backgroundColor(CARD_BG)
         .borderRadius(12)
         .onChange((value: string) => {
           this.serverURL = value;
@@ -182,7 +187,7 @@ struct Onboarding {
         .height(44)
         .fontSize(13)
         .type(InputType.Password)
-        .backgroundColor('#FFFFFF')
+        .backgroundColor(CARD_BG)
         .borderRadius(12)
         .onChange((value: string) => {
           this.token = value;
@@ -191,7 +196,7 @@ struct Onboarding {
       if (this.error.length > 0) {
         Text(this.error)
           .fontSize(11)
-          .fontColor('#A33B3B')
+          .fontColor(DANGER_TEXT)
           .width('100%')
       }
 
@@ -209,7 +214,6 @@ struct Onboarding {
         .fontColor('#FFFFFF')
         .backgroundColor(ACCENT)
         .borderRadius(23)
-        .enabled(!this.connecting && this.token.trim().length > 0)
         .onClick(() => this.connect())
 
       Button('稍后再说')
@@ -237,7 +241,7 @@ struct Onboarding {
       .width(82)
       .height(82)
       .borderRadius(41)
-      .backgroundColor('#EFEBFF')
+      .backgroundColor(ACCENT_SOFT_BG)
       .margin({ top: 20 })
 
       Text('准备好了')
@@ -297,7 +301,7 @@ struct Onboarding {
     .width('100%')
     .alignItems(VerticalAlign.Top)
     .padding(14)
-    .backgroundColor('#FFFFFF')
+    .backgroundColor(CARD_BG)
     .borderRadius(16)
   }
 
@@ -318,7 +322,7 @@ struct Onboarding {
     }
     .width('100%')
     .padding({ left: 14, right: 14, top: 12, bottom: 12 })
-    .backgroundColor('#FFFFFF')
+    .backgroundColor(CARD_BG)
     .borderRadius(14)
   }
 }

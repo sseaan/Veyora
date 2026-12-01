@@ -4,7 +4,10 @@ import { Game, GAME_STATUSES, statusLabel } from '../domain/Models';
 import { GameStore, GameDraft, emptyGameDraft } from '../data/GameStore';
 import { CivilDate } from '../domain/CivilDate';
 import { SectionCard } from '../components/Widgets';
-import { ACCENT, PAGE_BG, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_TERTIARY } from '../common/Theme';
+import {
+  ACCENT, CHIP_BG, DANGER_TEXT, PAGE_BG, TEXT_PRIMARY, TEXT_SECONDARY,
+  TEXT_TERTIARY
+} from '../common/Theme';
 import { SyncService } from '../services/sync/SyncService';
 import { immersiveTitleBar } from '../common/TitleBarOptions';
 
@@ -182,7 +185,7 @@ export struct GameEditPage {
                 })
 
                 Row() {
-                  Text('状态').fontSize(11).fontColor(TEXT_TERTIARY)
+                  Text('状态').fontSize(11).fontColor(TEXT_SECONDARY)
                   Blank()
                   Select(GAME_STATUSES.map((status: string) => {
                     const option: SelectOption = { value: statusLabel(status) };
@@ -191,8 +194,11 @@ export struct GameEditPage {
                     .selected(GAME_STATUSES.indexOf(this.status))
                     .value(statusLabel(this.status))
                     .font({ size: 12 })
+                    .fontColor(TEXT_PRIMARY)
+                    .selectedOptionFontColor(ACCENT)
+                    .optionFontColor(TEXT_PRIMARY)
                     .height(32)
-                    .backgroundColor('#F1EFF6')
+                    .backgroundColor(CHIP_BG)
                     .borderRadius(10)
                     .onSelect((index: number) => {
                       this.status = GAME_STATUSES[index];
@@ -205,7 +211,7 @@ export struct GameEditPage {
                 .width('100%')
 
                 Row() {
-                  Text('评分').fontSize(11).fontColor(TEXT_TERTIARY)
+                  Text('评分').fontSize(11).fontColor(TEXT_SECONDARY)
                   Blank()
                   Toggle({ type: ToggleType.Switch, isOn: this.hasRating })
                     .onChange((value: boolean) => {
@@ -256,7 +262,7 @@ export struct GameEditPage {
             SectionCard({ title: '日期' }) {
               Column({ space: 10 }) {
                 Row() {
-                  Text('开始日期').fontSize(11).fontColor(TEXT_TERTIARY)
+                  Text('开始日期').fontSize(11).fontColor(TEXT_SECONDARY)
                   Blank()
                   Toggle({ type: ToggleType.Switch, isOn: this.hasStarted })
                     .onChange((value: boolean) => {
@@ -270,14 +276,17 @@ export struct GameEditPage {
                 if (this.hasStarted) {
                   Text(this.startedAt.length > 0 ? CivilDate.formatFull(this.startedAt) : '选择日期')
                     .fontSize(12)
-                    .fontColor(TEXT_SECONDARY)
+                    .fontColor(TEXT_PRIMARY)
+                    .backgroundColor(CHIP_BG)
+                    .borderRadius(9)
+                    .padding({ left: 10, right: 10, top: 6, bottom: 6 })
                     .onClick(() => this.pickDate(this.startedAt, (value: string) => {
                       this.startedAt = value;
                     }))
                 }
 
                 Row() {
-                  Text('完成日期').fontSize(11).fontColor(TEXT_TERTIARY)
+                  Text('完成日期').fontSize(11).fontColor(TEXT_SECONDARY)
                   Blank()
                   Toggle({ type: ToggleType.Switch, isOn: this.hasCompleted })
                     .onChange((value: boolean) => {
@@ -291,7 +300,10 @@ export struct GameEditPage {
                 if (this.hasCompleted) {
                   Text(this.completedAt.length > 0 ? CivilDate.formatFull(this.completedAt) : '选择日期')
                     .fontSize(12)
-                    .fontColor(TEXT_SECONDARY)
+                    .fontColor(TEXT_PRIMARY)
+                    .backgroundColor(CHIP_BG)
+                    .borderRadius(9)
+                    .padding({ left: 10, right: 10, top: 6, bottom: 6 })
                     .onClick(() => this.pickDate(this.completedAt, (value: string) => {
                       this.completedAt = value;
                     }))
@@ -304,7 +316,9 @@ export struct GameEditPage {
               TextArea({ text: this.notes, placeholder: '关于这个游戏的整体备注' })
                 .height(110)
                 .fontSize(12)
-                .backgroundColor('#FBFAFD')
+                .fontColor(TEXT_PRIMARY)
+                .placeholderColor(TEXT_TERTIARY)
+                .backgroundColor(CHIP_BG)
                 .onChange((value: string) => {
                   this.notes = value;
                 })
@@ -319,7 +333,7 @@ export struct GameEditPage {
             if (this.error.length > 0) {
               Text(this.error)
                 .fontSize(11)
-                .fontColor('#A33B3B')
+                .fontColor(DANGER_TEXT)
             }
 
             Button(this.gameId.length === 0 ? '创建游戏' : '保存')
@@ -348,11 +362,13 @@ export struct GameEditPage {
     Column({ space: 6 }) {
       Text(label)
         .fontSize(11)
-        .fontColor(TEXT_TERTIARY)
+        .fontColor(TEXT_SECONDARY)
       TextInput({ text: value, placeholder: placeholder })
         .height(40)
         .fontSize(13)
-        .backgroundColor('#FBFAFD')
+        .fontColor(TEXT_PRIMARY)
+        .placeholderColor(TEXT_TERTIARY)
+        .backgroundColor(CHIP_BG)
         .borderRadius(10)
         .onChange(onChange)
     }

@@ -5,7 +5,7 @@ import { SessionStore } from '../data/SessionStore';
 import { CivilDate } from '../domain/CivilDate';
 import { formatPlaytime, formatTimeOfDay } from '../domain/Time';
 import { EmptyHint } from '../components/Widgets';
-import { ACCENT, PAGE_BG, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_TERTIARY } from '../common/Theme';
+import { ACCENT, CARD_BG, PAGE_BG, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_TERTIARY } from '../common/Theme';
 import { SessionEditParams } from '../common/Nav';
 
 interface SessionGroup {
@@ -120,7 +120,7 @@ export struct TimelinePage {
           .value(this.gameFilter.length === 0 ? '全部游戏' : this.gameTitle(this.gameFilter))
           .font({ size: 12 })
           .height(34)
-          .backgroundColor('#FFFFFF')
+          .backgroundColor(CARD_BG)
           .borderRadius(12)
           .onSelect((index: number) => {
             this.gameFilter = index === 0 ? '' : this.games[index - 1].id;
@@ -226,7 +226,7 @@ export struct TimelinePage {
     }
     .width('100%')
     .padding(12)
-    .backgroundColor('#FFFFFF')
+    .backgroundColor(CARD_BG)
     .borderRadius(16)
     .shadow({ radius: 14, color: '#12000000', offsetX: 0, offsetY: 4 })
     .margin({ bottom: 8 })

@@ -11,7 +11,11 @@ import {
 } from '../domain/Dashboard';
 import { CivilDate } from '../domain/CivilDate';
 import { formatPlaytime, formatCompactPlaytime } from '../domain/Time';
-import { ACCENT, PAGE_BG, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_TERTIARY, statusBackground, statusColor } from '../common/Theme';
+import {
+  ACCENT, CARD_ALT_BG, CHIP_BG, DANGER_TEXT, HEAT_0, HEAT_1, HEAT_2, HEAT_3, HEAT_4,
+  NEUTRAL_SOFT_BG, PAGE_BG, SUCCESS_TEXT, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_TERTIARY,
+  statusBackground, statusColor
+} from '../common/Theme';
 import { EmptyHint, SectionCard, StatTile } from '../components/Widgets';
 
 /** Full dashboard. Statistics are computed once per change, never per render. */
@@ -26,6 +30,7 @@ export struct StatsPage {
   @State groupLimit: number = 8;
   @State dashboard: StatsDashboard = computeStatsDashboard(
     { games: [], sessions: [] }, RANGE_LAST30, 'day', CivilDate.today());
+  private heatmapScroller: Scroller = new Scroller();
   @StorageLink('library.revision') @Watch('onRevision') revision: number = 0;
 
   aboutToAppear(): void {
@@ -162,8 +167,8 @@ export struct StatsPage {
         ForEach(STATS_RANGES, (key: string) => {
           Text(rangeLabel(key))
             .fontSize(10)
-            .fontColor(this.preset === key ? '#FFFFFF' : TEXT_SECONDARY)
-            .backgroundColor(this.preset === key ? ACCENT : '#F1EFF6')
+            .fontColor(this.preset === key ? '#FFFFFF' : TEXT_PRIMARY)
+            .backgroundColor(this.preset === key ? ACCENT : CHIP_BG)
             .borderRadius(11)
             .padding({ left: 9, right: 9, top: 5, bottom: 5 })
             .layoutWeight(1)
@@ -180,8 +185,8 @@ export struct StatsPage {
         ForEach(['day', 'week', 'month'], (key: string) => {
           Text(granularityLabel(key))
             .fontSize(10)
-            .fontColor(this.granularity === key ? '#FFFFFF' : TEXT_SECONDARY)
-            .backgroundColor(this.granularity === key ? ACCENT : '#F1EFF6')
+            .fontColor(this.granularity === key ? '#FFFFFF' : TEXT_PRIMARY)
+            .backgroundColor(this.granularity === key ? ACCENT : CHIP_BG)
             .borderRadius(10)
             .padding({ left: 10, right: 10, top: 4, bottom: 4 })
             .onClick(() => this.selectGranularity(key))
@@ -256,7 +261,7 @@ export struct StatsPage {
     }
     .width('100%')
     .padding(10)
-    .backgroundColor('#F4F2F9')
+    .backgroundColor(CARD_ALT_BG)
     .borderRadius(10)
   }
 
@@ -271,7 +276,7 @@ export struct StatsPage {
         Button('查看全部时间')
           .fontSize(11)
           .height(30)
-          .backgroundColor('#F1EFF6')
+          .backgroundColor(CHIP_BG)
           .fontColor(ACCENT)
           .onClick(() => this.selectPreset(RANGE_ALL))
       }
@@ -317,7 +322,7 @@ export struct StatsPage {
         Text(`${deltaSeconds >= 0 ? '+' : '−'}${formatCompactPlaytime(Math.abs(deltaSeconds))} · ` +
           `${deltaSessions >= 0 ? '+' : '−'}${Math.abs(deltaSessions)} 次`)
           .fontSize(9)
-          .fontColor(deltaSeconds >= 0 ? '#2E8B57' : '#A33B3B')
+          .fontColor(deltaSeconds >= 0 ? SUCCESS_TEXT : DANGER_TEXT)
       }
     }
     .alignItems(HorizontalAlign.Start)
@@ -343,7 +348,7 @@ export struct StatsPage {
                   .width('100%')
                   .height(this.trendBarHeight(bucket))
                   .radius(2)
-                  .fill(bucket.seconds > 0 ? ACCENT : '#EDEAF4')
+                  .fill(bucket.seconds > 0 ? ACCENT : NEUTRAL_SOFT_BG)
               }
               .layoutWeight(1)
               .height(90)
@@ -391,10 +396,10 @@ export struct StatsPage {
 
   @Builder
   heatmapCard() {
-    SectionCard({ title: '日历热力图' }) {
+    SectionCard({ title: '日历热力图（最近 53 周）' }) {
       Column({ space: 8 }) {
         Row() {
-          Text(`${CivilDate.formatShort(this.dashboard.heatmap.start)} – ${CivilDate.formatShort(this.dashboard.heatmap.end)}`)
+          Text(`${CivilDate.formatFull(this.dashboard.heatmap.start)} – ${CivilDate.formatFull(this.heatmapEndLabel())}`)
             .fontSize(9)
             .fontColor(TEXT_SECONDARY)
           Blank()
@@ -404,7 +409,7 @@ export struct StatsPage {
         }
         .width('100%')
 
-        Scroll() {
+        Scroll(this.heatmapScroller) {
           Row({ space: 3 }) {
             Column({ space: 3 }) {
               ForEach([1, 2, 3, 4, 5, 6, 7], (weekday: number) => {
@@ -433,6 +438,11 @@ export struct StatsPage {
         .scrollable(ScrollDirection.Horizontal)
         .scrollBar(BarState.Off)
         .width('100%')
+        .align(Alignment.Start)
+        .onAppear(() => {
+          // Open on the most recent weeks; the grid is ~53 weeks wide.
+          this.heatmapScroller.scrollEdge(Edge.End);
+        })
 
         Row({ space: 4 }) {
           Text('少').fontSize(9).fontColor(TEXT_TERTIARY)
@@ -451,31 +461,36 @@ export struct StatsPage {
     }
   }
 
-  private heatColor(seconds: number): string {
+  private heatmapEndLabel(): string {
+    const today: string = CivilDate.today();
+    return this.dashboard.to < today ? this.dashboard.to : today;
+  }
+
+  private heatColor(seconds: number): ResourceColor {
     const max: number = Math.max(1, this.dashboard.heatmap.maxSeconds);
     if (seconds <= 0) {
-      return '#EDEAF4';
+      return HEAT_0;
     }
     const ratio: number = seconds / max;
     if (ratio > 0.75) {
-      return ACCENT;
+      return HEAT_4;
     }
     if (ratio > 0.5) {
-      return '#8E78D8';
+      return HEAT_3;
     }
     if (ratio > 0.25) {
-      return '#B7A9E6';
+      return HEAT_2;
     }
-    return '#DCD4F3';
+    return HEAT_1;
   }
 
-  private heatLevelColor(level: number): string {
+  private heatLevelColor(level: number): ResourceColor {
     switch (level) {
-      case 1: return '#DCD4F3';
-      case 2: return '#B7A9E6';
-      case 3: return '#8E78D8';
-      case 4: return ACCENT;
-      default: return '#EDEAF4';
+      case 1: return HEAT_1;
+      case 2: return HEAT_2;
+      case 3: return HEAT_3;
+      case 4: return HEAT_4;
+      default: return HEAT_0;
     }
   }
 
@@ -541,7 +556,7 @@ export struct StatsPage {
           Button(this.rankingLimit >= this.playedRanking().length ? '收起' : `显示更多（${this.playedRanking().length}）`)
             .fontSize(10)
             .height(28)
-            .backgroundColor('#F1EFF6')
+            .backgroundColor(CHIP_BG)
             .fontColor(ACCENT)
             .onClick(() => {
               this.rankingLimit = this.rankingLimit >= this.playedRanking().length
@@ -598,7 +613,7 @@ export struct StatsPage {
               .fontColor(TEXT_PRIMARY)
             Text(statusLabel(group.status))
               .fontSize(9)
-              .fontColor(statusColor(group.status) === '#FFFFFF' ? ACCENT : statusColor(group.status))
+              .fontColor(statusColor(group.status))
               .backgroundColor(statusBackground(group.status))
               .borderRadius(7)
               .padding({ left: 5, right: 5, top: 2, bottom: 2 })
@@ -608,7 +623,7 @@ export struct StatsPage {
           }
           .layoutWeight(1)
           .padding({ top: 8, bottom: 8 })
-          .backgroundColor('#FBFAFD')
+          .backgroundColor(CARD_ALT_BG)
           .borderRadius(10)
         }, (group: StatusGroup) => group.status)
       }
@@ -626,8 +641,8 @@ export struct StatsPage {
           ForEach(['tag', 'genre', 'year'], (key: string) => {
             Text(key === 'tag' ? '标签' : key === 'genre' ? '类型' : '发行年份')
               .fontSize(10)
-              .fontColor(this.groupKind === key ? '#FFFFFF' : TEXT_SECONDARY)
-              .backgroundColor(this.groupKind === key ? ACCENT : '#F1EFF6')
+              .fontColor(this.groupKind === key ? '#FFFFFF' : TEXT_PRIMARY)
+              .backgroundColor(this.groupKind === key ? ACCENT : CHIP_BG)
               .borderRadius(10)
               .padding({ left: 10, right: 10, top: 4, bottom: 4 })
               .onClick(() => {
@@ -664,7 +679,7 @@ export struct StatsPage {
               }
               .layoutWeight(1)
               .height(7)
-              .backgroundColor('#F1EFF6')
+              .backgroundColor(CHIP_BG)
               .borderRadius(3)
               Text(`${group.gameCount} 个 · ${formatCompactPlaytime(group.seconds)}`)
                 .fontSize(9)
@@ -676,7 +691,7 @@ export struct StatsPage {
             Button(this.groupLimit >= this.groups().length ? '收起' : `显示更多（${this.groups().length}）`)
               .fontSize(10)
               .height(28)
-              .backgroundColor('#F1EFF6')
+              .backgroundColor(CHIP_BG)
               .fontColor(ACCENT)
               .onClick(() => {
                 this.groupLimit = this.groupLimit >= this.groups().length
@@ -708,7 +723,7 @@ export struct StatsPage {
                 .width('100%')
                 .height(this.backlogHeight(point.completed))
                 .radius(2)
-                .fill('#C9C4D8')
+                .fill(TEXT_TERTIARY)
             }
             .layoutWeight(1)
             .height(90)

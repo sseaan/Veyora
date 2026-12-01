@@ -1,5 +1,8 @@
 import { common } from '@kit.AbilityKit';
-import { ACCENT, PAGE_BG, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_TERTIARY } from '../common/Theme';
+import {
+  ACCENT, CARD_ALT_BG, CHIP_BG, DANGER_TEXT, DIVIDER, PAGE_BG, TEXT_PRIMARY, TEXT_SECONDARY,
+  TEXT_TERTIARY
+} from '../common/Theme';
 import { SectionCard } from '../components/Widgets';
 import { ConflictRecord } from '../domain/Models';
 import { DeviceIdentity } from '../data/DeviceIdentity';
@@ -172,6 +175,24 @@ export struct SettingsPage {
   }
 
   private async connect(): Promise<void> {
+    if (this.connecting) {
+      return;
+    }
+    if (backendRequiresPassphrase(this.backendKind)) {
+      const hasStored: boolean = this.hasStoredPassphrase;
+      if (this.passphrase.length < 8 && !(this.passphrase.length === 0 && hasStored)) {
+        this.message = '同步口令至少 8 个字符';
+        return;
+      }
+      if (!this.passphraseAccepted && !(this.passphrase.length === 0 && hasStored)) {
+        this.message = '请先确认口令无法找回的提示';
+        return;
+      }
+    }
+    if (this.plan.requiresConfirmation && !this.switchAccepted) {
+      this.message = '切换同步后端需要先确认';
+      return;
+    }
     this.message = '';
     this.connecting = true;
     const context: common.Context = getContext(this) as common.Context;
@@ -249,6 +270,9 @@ export struct SettingsPage {
   // MARK: - Steam
 
   private async previewSteam(): Promise<void> {
+    if (this.steamBusy) {
+      return;
+    }
     const context: common.Context = getContext(this) as common.Context;
     this.steamBusy = true;
     this.steamMessage = '';
@@ -318,6 +342,7 @@ export struct SettingsPage {
     const context: common.Context = getContext(this) as common.Context;
     const trimmed: string = this.sgdbKey.trim();
     if (trimmed.length === 0) {
+      this.steamMessage = '请先填写 SteamGridDB API Key';
       return;
     }
     try {
@@ -364,14 +389,13 @@ export struct SettingsPage {
             .height(34)
             .backgroundColor(ACCENT)
             .fontColor('#FFFFFF')
-            .enabled(!this.steamBusy && this.steamID.trim().length > 0)
             .onClick(() => this.previewSteam())
           if (this.hasSteamKey) {
             Button('清除 Steam 凭据')
               .fontSize(12)
               .height(34)
-              .backgroundColor('#F1EFF6')
-              .fontColor('#A33B3B')
+              .backgroundColor(CHIP_BG)
+              .fontColor(DANGER_TEXT)
               .onClick(() => this.clearSteam())
           }
           Blank()
@@ -381,7 +405,7 @@ export struct SettingsPage {
         if (this.steamMessage.length > 0) {
           Text(this.steamMessage)
             .fontSize(11)
-            .fontColor('#A33B3B')
+            .fontColor(DANGER_TEXT)
         }
 
         if (this.steamPreview !== null) {
@@ -411,7 +435,7 @@ export struct SettingsPage {
               Button('取消')
                 .fontSize(12)
                 .height(34)
-                .backgroundColor('#F1EFF6')
+                .backgroundColor(CHIP_BG)
                 .fontColor(TEXT_SECONDARY)
                 .onClick(() => {
                   this.steamPreview = null;
@@ -421,7 +445,7 @@ export struct SettingsPage {
           }
           .width('100%')
           .padding(10)
-          .backgroundColor('#FBFAFD')
+          .backgroundColor(CARD_ALT_BG)
           .borderRadius(10)
         }
 
@@ -442,7 +466,7 @@ export struct SettingsPage {
             Button('关闭报告')
               .fontSize(11)
               .height(30)
-              .backgroundColor('#F1EFF6')
+              .backgroundColor(CHIP_BG)
               .fontColor(TEXT_SECONDARY)
               .onClick(() => {
                 this.steamReport = null;
@@ -451,7 +475,7 @@ export struct SettingsPage {
           .alignItems(HorizontalAlign.Start)
           .width('100%')
           .padding(10)
-          .backgroundColor('#FBFAFD')
+          .backgroundColor(CARD_ALT_BG)
           .borderRadius(10)
         } else if (this.lastReportText.length > 0) {
           Text('上次导入报告已保存在本机。')
@@ -459,7 +483,7 @@ export struct SettingsPage {
             .fontColor(TEXT_TERTIARY)
         }
 
-        Divider().color('#14000000')
+        Divider().color(DIVIDER)
 
         Row() {
           Text('SteamGridDB 艺术图（可选）')
@@ -471,8 +495,8 @@ export struct SettingsPage {
             Button('清除 Key')
               .fontSize(10)
               .height(28)
-              .backgroundColor('#F1EFF6')
-              .fontColor('#A33B3B')
+              .backgroundColor(CHIP_BG)
+              .fontColor(DANGER_TEXT)
               .onClick(() => this.clearSGDB())
           }
         }
@@ -490,9 +514,8 @@ export struct SettingsPage {
         Button('保存 SteamGridDB Key')
           .fontSize(12)
           .height(34)
-          .backgroundColor('#F1EFF6')
-          .fontColor(ACCENT)
-          .enabled(this.sgdbKey.trim().length > 0)
+          .backgroundColor(this.sgdbKey.trim().length > 0 ? ACCENT : CHIP_BG)
+          .fontColor(this.sgdbKey.trim().length > 0 ? '#FFFFFF' : TEXT_PRIMARY)
           .onClick(() => this.saveSGDB())
         Text('艺术图选择随同步数据同步；图片只保存链接，不下载素材。')
           .fontSize(10)
@@ -550,8 +573,8 @@ export struct SettingsPage {
                 Button('断开同步')
                   .fontSize(12)
                   .height(34)
-                  .backgroundColor('#F1EFF6')
-                  .fontColor('#A33B3B')
+                  .backgroundColor(CHIP_BG)
+                  .fontColor(DANGER_TEXT)
                   .onClick(() => this.disconnect())
                 Button('立即同步')
                   .fontSize(12)
@@ -573,8 +596,8 @@ export struct SettingsPage {
                     .fontSize(11)
                     .height(32)
                     .layoutWeight(1)
-                    .backgroundColor(this.backendKind === kind ? ACCENT : '#F1EFF6')
-                    .fontColor(this.backendKind === kind ? '#FFFFFF' : TEXT_SECONDARY)
+                    .backgroundColor(this.backendKind === kind ? ACCENT : CHIP_BG)
+                    .fontColor(this.backendKind === kind ? '#FFFFFF' : TEXT_PRIMARY)
                     .onClick(() => this.selectBackend(kind))
                 }, (kind: string) => kind)
               }
@@ -729,7 +752,7 @@ export struct SettingsPage {
                 }
                 .width('100%')
                 .padding(10)
-                .backgroundColor('#FBFAFD')
+                .backgroundColor(CARD_ALT_BG)
                 .borderRadius(10)
               }
 
@@ -739,11 +762,10 @@ export struct SettingsPage {
                   .height(34)
                   .backgroundColor(ACCENT)
                   .fontColor('#FFFFFF')
-                  .enabled(this.canConnect())
                   .onClick(() => this.connect())
                 Blank()
                 Row({ space: 4 }) {
-                  Circle().width(7).height(7).fill('#B9B6C3')
+                  Circle().width(7).height(7).fill(TEXT_TERTIARY)
                   Text('仅本地')
                     .fontSize(10)
                     .fontColor(TEXT_TERTIARY)
@@ -761,7 +783,7 @@ export struct SettingsPage {
             if (this.message.length > 0) {
               Text(this.message)
                 .fontSize(11)
-                .fontColor('#A33B3B')
+                .fontColor(DANGER_TEXT)
             }
           }
           .width('100%')
@@ -779,7 +801,7 @@ export struct SettingsPage {
               Button('保存')
                 .fontSize(12)
                 .height(34)
-                .backgroundColor('#F1EFF6')
+                .backgroundColor(CHIP_BG)
                 .fontColor(ACCENT)
                 .onClick(async () => {
                   const context: common.Context = getContext(this) as common.Context;
@@ -844,7 +866,7 @@ export struct SettingsPage {
                     Button('保留本地')
                       .fontSize(10)
                       .height(28)
-                      .backgroundColor('#F1EFF6')
+                      .backgroundColor(CHIP_BG)
                       .fontColor(ACCENT)
                       .onClick(() => {
                         const context: common.Context = getContext(this) as common.Context;
@@ -853,7 +875,7 @@ export struct SettingsPage {
                     Button('保留远端')
                       .fontSize(10)
                       .height(28)
-                      .backgroundColor('#F1EFF6')
+                      .backgroundColor(CHIP_BG)
                       .fontColor(ACCENT)
                       .onClick(() => {
                         const context: common.Context = getContext(this) as common.Context;
@@ -862,7 +884,7 @@ export struct SettingsPage {
                     Button('已手动合并')
                       .fontSize(10)
                       .height(28)
-                      .backgroundColor('#F1EFF6')
+                      .backgroundColor(CHIP_BG)
                       .fontColor(TEXT_SECONDARY)
                       .onClick(() => {
                         const context: common.Context = getContext(this) as common.Context;
@@ -872,7 +894,7 @@ export struct SettingsPage {
                 }
                 .width('100%')
                 .padding(10)
-                .backgroundColor('#FBFAFD')
+                .backgroundColor(CARD_ALT_BG)
                 .borderRadius(10)
               }, (conflict: ConflictRecord) => conflict.id)
             }
@@ -912,7 +934,7 @@ export struct SettingsPage {
             Row() {
               Text('版本').fontSize(11).fontColor(TEXT_TERTIARY)
               Blank()
-              Text('Veyora 0.1.0（阶段 5）').fontSize(11).fontColor(TEXT_SECONDARY)
+              Text('Veyora 0.1.0（阶段 7）').fontSize(11).fontColor(TEXT_SECONDARY)
             }
             .width('100%')
             Row() {

@@ -1,5 +1,5 @@
 import { common } from '@kit.AbilityKit';
-import { ACCENT, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_TERTIARY } from '../common/Theme';
+import { ACCENT, CARD_BG, CHIP_BG, DANGER_TEXT, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_TERTIARY } from '../common/Theme';
 import { Settings } from '../data/Settings';
 import { SyncService } from '../services/sync/SyncService';
 
@@ -48,7 +48,7 @@ export struct OnboardingView {
       .width('90%')
       .constraintSize({ maxWidth: 520 })
       .padding(26)
-      .backgroundColor('#FFFFFF')
+      .backgroundColor(CARD_BG)
       .borderRadius(24)
     }
     .width('100%')
@@ -101,7 +101,7 @@ export struct OnboardingView {
     Button('下一步：配置同步')
       .width('100%')
       .height(42)
-      .backgroundColor('#F1EFF6')
+      .backgroundColor(CHIP_BG)
       .fontColor(ACCENT)
       .fontSize(14)
       .onClick(() => {
@@ -138,7 +138,7 @@ export struct OnboardingView {
     if (this.error.length > 0) {
       Text(this.error)
         .fontSize(11)
-        .fontColor('#A33B3B')
+        .fontColor(DANGER_TEXT)
         .width('100%')
     }
 
@@ -151,7 +151,7 @@ export struct OnboardingView {
       Button('上一步')
         .layoutWeight(1)
         .height(42)
-        .backgroundColor('#F1EFF6')
+        .backgroundColor(CHIP_BG)
         .fontColor(TEXT_SECONDARY)
         .fontSize(13)
         .onClick(() => {
@@ -163,7 +163,6 @@ export struct OnboardingView {
         .backgroundColor(ACCENT)
         .fontColor('#FFFFFF')
         .fontSize(13)
-        .enabled(!this.connecting && this.token.trim().length > 0)
         .onClick(() => this.connect())
     }
     .width('100%')

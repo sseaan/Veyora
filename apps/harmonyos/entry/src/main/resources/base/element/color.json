@@ -1,5 +1,92 @@
 {
   "color": [
-    { "name": "start_window_background", "value": "#F6F4FF" }
+    {
+      "name": "start_window_background",
+      "value": "#F6F4FF"
+    },
+    {
+      "name": "chip_bg",
+      "value": "#F1EFF6"
+    },
+    {
+      "name": "card_alt_bg",
+      "value": "#FBFAFD"
+    },
+    {
+      "name": "accent_soft_bg",
+      "value": "#EFEBFF"
+    },
+    {
+      "name": "accent_soft_border",
+      "value": "#DCD4F3"
+    },
+    {
+      "name": "on_accent",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "danger_text",
+      "value": "#A33B3B"
+    },
+    {
+      "name": "danger_soft_bg",
+      "value": "#FBE7E7"
+    },
+    {
+      "name": "success_text",
+      "value": "#1F7A4D"
+    },
+    {
+      "name": "success_soft_bg",
+      "value": "#E4F5EB"
+    },
+    {
+      "name": "warning_text",
+      "value": "#8A6400"
+    },
+    {
+      "name": "warning_soft_bg",
+      "value": "#FBF1DC"
+    },
+    {
+      "name": "neutral_text",
+      "value": "#5F5C6B"
+    },
+    {
+      "name": "neutral_soft_bg",
+      "value": "#EFEDF3"
+    },
+    {
+      "name": "star",
+      "value": "#F2A43A"
+    },
+    {
+      "name": "heat_0",
+      "value": "#EDEAF4"
+    },
+    {
+      "name": "heat_1",
+      "value": "#DCD4F3"
+    },
+    {
+      "name": "heat_2",
+      "value": "#B7A9E6"
+    },
+    {
+      "name": "heat_3",
+      "value": "#8E78D8"
+    },
+    {
+      "name": "heat_4",
+      "value": "#6F5AE7"
+    },
+    {
+      "name": "scrim_light",
+      "value": "#14000000"
+    },
+    {
+      "name": "onboarding_bg",
+      "value": "#F7F6FA"
+    }
   ]
 }
