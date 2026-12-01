@@ -3,10 +3,13 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { Game, PlaySession, GAME_STATUSES, statusLabel } from '../domain/Models';
 import { GameStore } from '../data/GameStore';
 import { SessionStore } from '../data/SessionStore';
-import { GameRowView, EmptyHint } from '../components/Widgets';
+import { Settings } from '../data/Settings';
+import { EmptyHint, GameCoverCard, GameHeroRow } from '../components/Widgets';
 import { CivilDate } from '../domain/CivilDate';
 import { formatCompactPlaytime } from '../domain/Time';
-import { ACCENT, PAGE_BG, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_TERTIARY } from '../common/Theme';
+import {
+  ACCENT, PAGE_BG, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_TERTIARY, CONTENT_BOTTOM_INSET
+} from '../common/Theme';
 import { GameRoute } from '../common/Nav';
 
 const SORT_LABELS: string[] = ['最近游玩', '累计时长', '评分', '添加时间', '名称'];
@@ -19,14 +22,39 @@ export struct LibraryPage {
   @State query: string = '';
   @State statusFilter: string = '';
   @State sortIndex: number = 0;
+  @State layout: string = 'list';
+  @State columns: number = 2;
   @StorageLink('library.revision') @Watch('onRevision') revision: number = 0;
 
   aboutToAppear(): void {
+    this.loadPreferences();
     this.reload();
   }
 
   onRevision(): void {
     this.reload();
+  }
+
+  private async loadPreferences(): Promise<void> {
+    const context: common.Context = getContext(this) as common.Context;
+    try {
+      const layout: string | null = await Settings.get(context, 'library.layout');
+      if (layout === 'list' || layout === 'grid') {
+        this.layout = layout;
+      }
+      const columns: string | null = await Settings.get(context, 'library.columns');
+      if (columns === '2' || columns === '3') {
+        this.columns = Number(columns);
+      }
+    } catch (error) {
+      // Defaults are fine.
+    }
+  }
+
+  private savePreferences(): void {
+    const context: common.Context = getContext(this) as common.Context;
+    Settings.set(context, 'library.layout', this.layout);
+    Settings.set(context, 'library.columns', this.columns.toString());
   }
 
   private async reload(): Promise<void> {
@@ -113,26 +141,21 @@ export struct LibraryPage {
     for (let i = 0; i < this.games.length; i++) {
       total += this.games[i].importedPlaytimeSeconds + this.totalSeconds(this.games[i].id);
     }
-    return `${this.games.length} 个游戏 · 累计 ${formatCompactPlaytime(total)}`;
+    return `${this.games.length} 个 · ${formatCompactPlaytime(total)}`;
   }
 
   build() {
     Column({ space: 0 }) {
       this.searchRow()
+      this.displayRow()
       this.filterRow()
-      if (this.games.length > 0) {
-        Text(this.subtitle())
-          .fontSize(11)
-          .fontColor(TEXT_TERTIARY)
-          .width('100%')
-          .padding({ left: 18, right: 18, bottom: 8 })
-      }
+
       if (this.games.length === 0) {
         EmptyHint({
           title: '还没有游戏',
           detail: '先添加一个游戏，然后就可以记录每次游玩。所有数据都保存在本机，离线也能用。',
           actionLabel: '新建游戏',
-          onAction: () => this.pathStack.pushPathByName('gameEdit', { id: '' } as GameRoute)
+          onAction: () => this.openEditor('')
         })
       } else if (this.filtered().length === 0) {
         EmptyHint({
@@ -144,31 +167,69 @@ export struct LibraryPage {
             this.statusFilter = '';
           }
         })
+      } else if (this.layout === 'grid') {
+        this.grid()
       } else {
-        List({ space: 10 }) {
-          ForEach(this.filtered(), (game: Game) => {
-            ListItem() {
-              GameRowView({
-                game: game,
-                totalSeconds: game.importedPlaytimeSeconds + this.totalSeconds(game.id),
-                lastPlayed: this.lastPlayed(game.id)
-              })
-            }
-            .onClick(() => {
-              this.pathStack.pushPathByName('gameDetail', { id: game.id } as GameRoute);
-            })
-          }, (game: Game) => `${game.id}-${game.updatedAt}-${this.totalSeconds(game.id)}`)
-        }
-        .width('100%')
-        .layoutWeight(1)
-        .padding({ left: 16, right: 16 })
-        .scrollBar(BarState.Off)
+        this.list()
       }
     }
     .width('100%')
     .height('100%')
     .padding({ top: 80 })
     .backgroundColor(PAGE_BG)
+  }
+
+  @Builder
+  grid() {
+    Grid() {
+      ForEach(this.filtered(), (game: Game) => {
+        GridItem() {
+          GameCoverCard({
+            game: game,
+            totalSeconds: game.importedPlaytimeSeconds + this.totalSeconds(game.id),
+            compact: this.columns === 3
+          })
+        }
+        .onClick(() => this.openDetail(game.id))
+      }, (game: Game) => `${game.id}-${game.updatedAt}-${this.totalSeconds(game.id)}`)
+    }
+    .columnsTemplate(this.columns === 2 ? '1fr 1fr' : '1fr 1fr 1fr')
+    .columnsGap(10)
+    .rowsGap(10)
+    .width('100%')
+    .layoutWeight(1)
+    .padding({ left: 16, right: 16, bottom: CONTENT_BOTTOM_INSET })
+    .scrollBar(BarState.Off)
+  }
+
+  @Builder
+  list() {
+    List({ space: 10 }) {
+      ForEach(this.filtered(), (game: Game) => {
+        ListItem() {
+          GameHeroRow({
+            game: game,
+            totalSeconds: game.importedPlaytimeSeconds + this.totalSeconds(game.id),
+            lastPlayed: this.lastPlayed(game.id)
+          })
+        }
+        .onClick(() => this.openDetail(game.id))
+      }, (game: Game) => `${game.id}-${game.updatedAt}-${this.totalSeconds(game.id)}`)
+    }
+    .width('100%')
+    .layoutWeight(1)
+    .padding({ left: 16, right: 16, bottom: CONTENT_BOTTOM_INSET })
+    .scrollBar(BarState.Off)
+  }
+
+  private openDetail(id: string): void {
+    const route: GameRoute = { id: id };
+    this.pathStack.pushPathByName('gameDetail', route);
+  }
+
+  private openEditor(id: string): void {
+    const route: GameRoute = { id: id };
+    this.pathStack.pushPathByName('gameEdit', route);
   }
 
   @Builder
@@ -200,6 +261,67 @@ export struct LibraryPage {
     }
     .width('100%')
     .padding({ left: 16, right: 16, top: 10, bottom: 8 })
+  }
+
+  @Builder
+  displayRow() {
+    Row({ space: 8 }) {
+      Row({ space: 0 }) {
+        this.layoutChip('list', '列表')
+        this.layoutChip('grid', '卡片')
+      }
+      .padding(3)
+      .backgroundColor('#FFFFFF')
+      .borderRadius(12)
+
+      if (this.layout === 'grid') {
+        Row({ space: 0 }) {
+          this.columnChip(2, '2')
+          this.columnChip(3, '3')
+        }
+        .padding(3)
+        .backgroundColor('#FFFFFF')
+        .borderRadius(12)
+      }
+
+      Blank()
+
+      Text(this.subtitle())
+        .fontSize(11)
+        .fontColor(TEXT_TERTIARY)
+    }
+    .width('100%')
+    .padding({ left: 16, right: 16, bottom: 8 })
+  }
+
+  @Builder
+  layoutChip(value: string, label: string) {
+    Text(label)
+      .fontSize(11)
+      .fontWeight(this.layout === value ? FontWeight.Medium : FontWeight.Normal)
+      .fontColor(this.layout === value ? '#FFFFFF' : TEXT_SECONDARY)
+      .backgroundColor(this.layout === value ? ACCENT : '#00000000')
+      .borderRadius(9)
+      .padding({ left: 10, right: 10, top: 5, bottom: 5 })
+      .onClick(() => {
+        this.layout = value;
+        this.savePreferences();
+      })
+  }
+
+  @Builder
+  columnChip(value: number, label: string) {
+    Text(label)
+      .fontSize(11)
+      .fontWeight(this.columns === value ? FontWeight.Medium : FontWeight.Normal)
+      .fontColor(this.columns === value ? '#FFFFFF' : TEXT_SECONDARY)
+      .backgroundColor(this.columns === value ? ACCENT : '#00000000')
+      .borderRadius(9)
+      .padding({ left: 10, right: 10, top: 5, bottom: 5 })
+      .onClick(() => {
+        this.columns = value;
+        this.savePreferences();
+      })
   }
 
   @Builder

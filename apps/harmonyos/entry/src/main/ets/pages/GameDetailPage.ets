@@ -143,14 +143,14 @@ export struct GameDetailPage {
             }
           }
           .width('100%')
-          .padding({ left: 16, right: 16, top: 8, bottom: 40 })
+          .padding({ left: 16, right: 16, top: 96, bottom: 40 })
         }
         .width('100%')
         .height('100%')
         .scrollBar(BarState.Off)
       }
     }
-    .titleBar(immersiveTitleBar(''))
+    .titleBar(immersiveTitleBar(this.game === null ? '游戏' : this.game.title))
     .titleMode(HdsNavDestinationTitleMode.MINI)
     .backgroundColor(PAGE_BG)
   }
@@ -161,18 +161,18 @@ export struct GameDetailPage {
       if (game.coverURL !== null && game.coverURL.length > 0) {
         Image(game.coverURL)
           .width('100%')
-          .height(252)
+          .height(236)
           .objectFit(ImageFit.Cover)
       } else {
         Column()
           .width('100%')
-          .height(252)
+          .height(236)
           .linearGradient({ angle: 135, colors: coverColors(game.title) })
       }
 
       Column()
         .width('100%')
-        .height(252)
+        .height(236)
         .linearGradient({
           direction: GradientDirection.Bottom,
           colors: [['#00000000', 0.0], ['#33000000', 0.35], ['#B3000000', 0.72], ['#D9000000', 1.0]]
@@ -216,7 +216,7 @@ export struct GameDetailPage {
       .alignItems(VerticalAlign.Bottom)
     }
     .width('100%')
-    .height(252)
+    .height(236)
     .borderRadius(20)
     .clip(true)
     .shadow(cardShadow())

@@ -4,8 +4,12 @@ import VeyoraCore
 struct LibraryView: View {
     @EnvironmentObject private var model: AppModel
     @State private var showFilters = false
+    @AppStorage("library.layout") private var layout: String = "list"
+    @AppStorage("library.columns") private var columns: Int = 2
 
-    private let columns = [GridItem(.adaptive(minimum: 156, maximum: 196), spacing: 18)]
+    private var gridColumns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: 14), count: max(2, min(3, columns)))
+    }
 
     var body: some View {
         NavigationStack {
@@ -14,11 +18,10 @@ struct LibraryView: View {
                     emptyLibrary
                 } else if model.filteredGames.isEmpty {
                     noMatches
+                } else if layout == "grid" {
+                    grid
                 } else {
-                    switch model.layout {
-                    case .grid: grid
-                    case .list: list
-                    }
+                    list
                 }
             }
             .navigationTitle("游戏库")
@@ -40,39 +43,50 @@ struct LibraryView: View {
         if model.hasActiveFilters || !model.searchText.isEmpty {
             return "\(model.filteredGames.count) / \(model.games.count) 个游戏"
         }
-        return "\(model.games.count) 个游戏 · 累计 \(Format.playtime(model.games.reduce(0) { $0 + model.totalSeconds(for: $1) }))"
+        let total = model.games.reduce(Int64(0)) { $0 + model.totalSeconds(for: $1) }
+        return "\(model.games.count) 个游戏 · 累计 \(Format.playtime(total))"
     }
 
     private var grid: some View {
         ScrollView {
-            LazyVGrid(columns: columns, spacing: 22) {
+            LazyVGrid(columns: gridColumns, spacing: 14) {
                 ForEach(model.filteredGames) { game in
                     NavigationLink(value: game.id) {
-                        GameCard(game: game)
+                        GameCoverCard(
+                            game: game,
+                            totalSeconds: model.totalSeconds(for: game),
+                            compact: columns >= 3
+                        )
                     }
                     .buttonStyle(.plain)
-                    .contextMenu {
-                        gameContextMenu(game)
-                    }
+                    .contextMenu { gameContextMenu(game) }
                 }
             }
-            .padding(22)
+            .frame(maxWidth: columns >= 3 ? 760 : 600)
+            .frame(maxWidth: .infinity, alignment: .center)
+            .padding(20)
         }
         .background(.background)
     }
 
     private var list: some View {
-        List {
-            ForEach(model.filteredGames) { game in
-                NavigationLink(value: game.id) {
-                    GameRow(game: game)
-                }
-                .contextMenu {
-                    gameContextMenu(game)
+        ScrollView {
+            LazyVStack(spacing: 10) {
+                ForEach(model.filteredGames) { game in
+                    NavigationLink(value: game.id) {
+                        GameHeroRow(
+                            game: game,
+                            totalSeconds: model.totalSeconds(for: game),
+                            lastPlayed: model.lastPlayed(for: game.id).map { Format.relativeDate($0, today: model.today) } ?? ""
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .contextMenu { gameContextMenu(game) }
                 }
             }
+            .padding(20)
         }
-        .listStyle(.inset)
+        .background(.background)
     }
 
     private var emptyLibrary: some View {
@@ -111,12 +125,18 @@ struct LibraryView: View {
                     }
                 }
                 Divider()
-                Picker("布局", selection: $model.layout) {
-                    Label("网格", systemImage: "square.grid.2x2").tag(AppModel.LibraryLayout.grid)
-                    Label("列表", systemImage: "list.bullet").tag(AppModel.LibraryLayout.list)
+                Picker("布局", selection: $layout) {
+                    Label("列表", systemImage: "list.bullet").tag("list")
+                    Label("卡片", systemImage: "square.grid.2x2").tag("grid")
+                }
+                if layout == "grid" {
+                    Picker("列数", selection: $columns) {
+                        Text("2 列").tag(2)
+                        Text("3 列").tag(3)
+                    }
                 }
             } label: {
-                Label("排序", systemImage: "arrow.up.arrow.down")
+                Label("视图", systemImage: "square.grid.2x2")
             }
         }
 
@@ -161,89 +181,139 @@ struct LibraryView: View {
     }
 }
 
-struct GameCard: View {
-    @EnvironmentObject private var model: AppModel
-    let game: Game
-    @State private var hovering = false
+/// Fills its container with the cover art, or a generated gradient placeholder.
+struct CoverArt: View {
+    let title: String
+    let url: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            CoverView(title: game.title, url: game.coverURL, cornerRadius: 12)
-                .aspectRatio(3.0 / 4.0, contentMode: .fit)
-                .shadow(color: .black.opacity(hovering ? 0.22 : 0.1), radius: hovering ? 12 : 5, y: hovering ? 6 : 3)
-
-            Text(game.title)
-                .font(.system(size: 13, weight: .semibold))
-                .lineLimit(2)
-                .multilineTextAlignment(.leading)
-                .frame(height: 34, alignment: .topLeading)
-
-            HStack(spacing: 6) {
-                StatusBadge(status: game.status, compact: true)
-                Spacer(minLength: 0)
-                Text(Format.compactPlaytime(model.totalSeconds(for: game)))
-                    .font(.system(size: 11, weight: .medium).monospacedDigit())
-                    .foregroundStyle(.secondary)
-            }
-
-            HStack(spacing: 4) {
-                StarRating(rating: game.rating, size: 9)
-                Spacer(minLength: 0)
-                if let last = model.lastPlayed(for: game.id) {
-                    Text(Format.relativeDate(last, today: model.today))
-                        .font(.system(size: 10))
-                        .foregroundStyle(.tertiary)
+        GeometryReader { proxy in
+            ZStack {
+                Palette.coverGradient(for: title)
+                Text(initials)
+                    .font(.system(size: min(proxy.size.width, proxy.size.height) * 0.26, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.92))
+                if let url, let imageURL = URL(string: url) {
+                    AsyncImage(url: imageURL) { phase in
+                        if let image = phase.image {
+                            image.resizable().scaledToFill()
+                        } else {
+                            Color.clear
+                        }
+                    }
                 }
             }
         }
-        .padding(8)
-        .background(hovering ? AnyShapeStyle(.background.secondary) : AnyShapeStyle(.clear), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .contentShape(Rectangle())
-        .onHover { hovering = $0 }
-        .animation(.easeOut(duration: 0.15), value: hovering)
+        .clipped()
+    }
+
+    private var initials: String {
+        let words = title.split(separator: " ").prefix(2)
+        let letters = words.compactMap { $0.first.map(String.init) }.joined()
+        return letters.isEmpty ? "?" : letters.uppercased()
     }
 }
 
-struct GameRow: View {
+struct GameCoverCard: View {
     @EnvironmentObject private var model: AppModel
     let game: Game
+    let totalSeconds: Int64
+    var compact = false
+    @State private var hovering = false
 
     var body: some View {
-        HStack(spacing: 12) {
-            CoverView(title: game.title, url: game.coverURL, cornerRadius: 8)
-                .frame(width: 40, height: 53)
-
-            VStack(alignment: .leading, spacing: 3) {
+        ZStack(alignment: .bottomLeading) {
+            CoverArt(title: game.title, url: game.coverURL)
+            LinearGradient(
+                colors: [.clear, .black.opacity(0.35), .black.opacity(0.82)],
+                startPoint: .center,
+                endPoint: .bottom
+            )
+            VStack(alignment: .leading, spacing: 6) {
                 Text(game.title)
-                    .font(.system(size: 13, weight: .semibold))
-                    .lineLimit(1)
+                    .font(.system(size: compact ? 12 : 14, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(2)
                 HStack(spacing: 6) {
                     StatusBadge(status: game.status, compact: true)
-                    Text(game.platformNames.joined(separator: " · "))
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                    Text(Format.compactPlaytime(totalSeconds))
+                        .font(.system(size: compact ? 9 : 10, weight: .medium).monospacedDigit())
+                        .foregroundStyle(.white.opacity(0.85))
                 }
             }
-
-            Spacer()
-
-            if let last = model.lastPlayed(for: game.id) {
-                Text(Format.relativeDate(last, today: model.today))
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 64, alignment: .trailing)
-            }
-
-            StarRating(rating: game.rating, size: 9)
-                .frame(width: 64, alignment: .trailing)
-
-            Text(Format.playtime(model.totalSeconds(for: game)))
-                .font(.system(size: 11, weight: .medium).monospacedDigit())
-                .foregroundStyle(.secondary)
-                .frame(width: 96, alignment: .trailing)
+            .padding(compact ? 8 : 10)
         }
-        .padding(.vertical, 3)
+        .aspectRatio(0.72, contentMode: .fit)
+        .clipShape(RoundedRectangle(cornerRadius: compact ? 12 : 14, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: compact ? 12 : 14, style: .continuous)
+                .strokeBorder(.white.opacity(0.1), lineWidth: 1)
+        )
+        .shadow(color: .black.opacity(hovering ? 0.28 : 0.14), radius: hovering ? 14 : 6, y: hovering ? 7 : 3)
+        .scaleEffect(hovering ? 1.015 : 1)
+        .animation(.easeOut(duration: 0.15), value: hovering)
+        .onHover { hovering = $0 }
+    }
+}
+
+struct GameHeroRow: View {
+    let game: Game
+    let totalSeconds: Int64
+    let lastPlayed: String
+    @State private var hovering = false
+
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            CoverArt(title: game.title, url: game.coverURL)
+                .frame(height: 100)
+                .blur(radius: 18)
+                .overlay(Color.black.opacity(0.16))
+            LinearGradient(
+                colors: [.black.opacity(0.05), .black.opacity(0.55)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            HStack(spacing: 12) {
+                CoverView(title: game.title, url: game.coverURL, cornerRadius: 7)
+                    .frame(width: 42, height: 56)
+                    .shadow(color: .black.opacity(0.35), radius: 5, y: 2)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(game.title)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                    HStack(spacing: 6) {
+                        StatusBadge(status: game.status, compact: true)
+                        Text(game.platformNames.joined(separator: " · "))
+                            .font(.system(size: 10))
+                            .foregroundStyle(.white.opacity(0.8))
+                            .lineLimit(1)
+                    }
+                }
+                Spacer()
+                VStack(alignment: .trailing, spacing: 3) {
+                    Text(Format.compactPlaytime(totalSeconds))
+                        .font(.system(size: 12, weight: .medium).monospacedDigit())
+                        .foregroundStyle(.white)
+                    StarRating(rating: game.rating, size: 9)
+                    if !lastPlayed.isEmpty {
+                        Text(lastPlayed)
+                            .font(.system(size: 9))
+                            .foregroundStyle(.white.opacity(0.7))
+                    }
+                }
+            }
+            .padding(12)
+        }
+        .frame(height: 100)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(.white.opacity(0.08), lineWidth: 1)
+        )
+        .shadow(color: .black.opacity(hovering ? 0.24 : 0.12), radius: hovering ? 12 : 6, y: hovering ? 6 : 3)
+        .animation(.easeOut(duration: 0.15), value: hovering)
+        .onHover { hovering = $0 }
     }
 }
 

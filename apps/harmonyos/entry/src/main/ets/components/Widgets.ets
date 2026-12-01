@@ -150,6 +150,139 @@ export struct GameRowView {
   }
 }
 
+
+/** Library list row: blurred cover backdrop with a sharp mini cover and info. */
+@Component
+export struct GameHeroRow {
+  @Prop game: Game;
+  @Prop totalSeconds: number = 0;
+  @Prop lastPlayed: string = '';
+
+  build() {
+    Stack({ alignContent: Alignment.BottomStart }) {
+      if (this.game.coverURL !== null && this.game.coverURL.length > 0) {
+        Image(this.game.coverURL)
+          .width('100%')
+          .height(108)
+          .objectFit(ImageFit.Cover)
+          .blur(16)
+      } else {
+        Column()
+          .width('100%')
+          .height(108)
+          .linearGradient({ angle: 135, colors: coverColors(this.game.title) })
+      }
+
+      Column()
+        .width('100%')
+        .height(108)
+        .linearGradient({
+          direction: GradientDirection.Bottom,
+          colors: [['#4D000000', 0.0], ['#A6000000', 0.55], ['#D9000000', 1.0]]
+        })
+
+      Row({ space: 10 }) {
+        CoverImage({ title: this.game.title, url: this.game.coverURL, coverWidth: 42, coverHeight: 56, radius: 8 })
+
+        Column({ space: 4 }) {
+          Text(this.game.title)
+            .fontSize(15)
+            .fontWeight(FontWeight.Medium)
+            .fontColor('#FFFFFF')
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+          Row({ space: 6 }) {
+            StatusTag({ status: this.game.status, compact: true })
+            Text(this.game.platformNames.join(' · '))
+              .fontSize(10)
+              .fontColor('#CCFFFFFF')
+              .maxLines(1)
+          }
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+
+        Column({ space: 3 }) {
+          Text(formatCompactPlaytime(this.totalSeconds))
+            .fontSize(12)
+            .fontWeight(FontWeight.Medium)
+            .fontColor('#FFFFFF')
+          StarRow({ rating: this.game.rating, starSize: 9 })
+          if (this.lastPlayed.length > 0) {
+            Text(this.lastPlayed)
+              .fontSize(9)
+              .fontColor('#B3FFFFFF')
+          }
+        }
+        .alignItems(HorizontalAlign.End)
+      }
+      .width('100%')
+      .padding(12)
+      .alignItems(VerticalAlign.Bottom)
+    }
+    .width('100%')
+    .height(108)
+    .borderRadius(18)
+    .clip(true)
+    .shadow(cardShadow())
+  }
+}
+
+/** Library card: cover fills the card, info sits over a bottom scrim. */
+@Component
+export struct GameCoverCard {
+  @Prop game: Game;
+  @Prop totalSeconds: number = 0;
+  @Prop compact: boolean = false;
+
+  build() {
+    Stack({ alignContent: Alignment.BottomStart }) {
+      if (this.game.coverURL !== null && this.game.coverURL.length > 0) {
+        Image(this.game.coverURL)
+          .width('100%')
+          .height('100%')
+          .objectFit(ImageFit.Cover)
+      } else {
+        Column()
+          .width('100%')
+          .height('100%')
+          .linearGradient({ angle: 135, colors: coverColors(this.game.title) })
+      }
+
+      Column()
+        .width('100%')
+        .height('100%')
+        .linearGradient({
+          direction: GradientDirection.Bottom,
+          colors: [['#00000000', 0.25], ['#73000000', 0.62], ['#E6000000', 1.0]]
+        })
+
+      Column({ space: 4 }) {
+        Text(this.game.title)
+          .fontSize(this.compact ? 12 : 14)
+          .fontWeight(FontWeight.Medium)
+          .fontColor('#FFFFFF')
+          .maxLines(2)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+        Row({ space: 5 }) {
+          StatusTag({ status: this.game.status, compact: true })
+          Text(formatCompactPlaytime(this.totalSeconds))
+            .fontSize(this.compact ? 9 : 10)
+            .fontColor('#D9FFFFFF')
+        }
+      }
+      .width('100%')
+      .alignItems(HorizontalAlign.Start)
+      .padding(this.compact ? 8 : 10)
+    }
+    .width('100%')
+    .aspectRatio(0.72)
+    .borderRadius(this.compact ? 14 : 18)
+    .clip(true)
+    .shadow(cardShadow())
+  }
+}
+
 @Component
 export struct StatTile {
   @Prop label: string = '';
