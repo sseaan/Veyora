@@ -1,0 +1,34 @@
+# Build output
+bin/
+dist/
+*.test
+*.out
+
+# Go
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# macOS / Swift
+apps/macos/.build/
+apps/macos/.swiftpm/
+apps/macos/build/
+*.xcuserstate
+xcuserdata/
+DerivedData/
+
+# HarmonyOS
+apps/harmonyos/**/build/
+apps/harmonyos/**/.hvigor/
+apps/harmonyos/**/oh_modules/
+apps/harmonyos/**/.preview/
+apps/harmonyos/**/local.properties
+*.har
+*.hap
+
+# Editors and OS
+.DS_Store
+.idea/
+.vscode/
+*.swp

@@ -1,0 +1,27 @@
+[Unit]
+Description=Veyora sync server
+Documentation=https://github.com/sseaan/Veyora/blob/main/docs/deployment.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=veyora
+Group=veyora
+StateDirectory=veyora
+Environment=VEYORA_LISTEN=127.0.0.1:8787
+Environment=VEYORA_DATA_DIR=/var/lib/veyora
+# Uncomment to terminate TLS in the service instead of a reverse proxy:
+# Environment=VEYORA_TLS_CERT=/etc/ssl/veyora/fullchain.pem
+# Environment=VEYORA_TLS_KEY=/etc/ssl/veyora/key.pem
+ExecStart=/usr/local/bin/veyora-server serve
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/veyora
+
+[Install]
+WantedBy=multi-user.target

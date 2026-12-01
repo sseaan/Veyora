@@ -1,0 +1,65 @@
+# 架构
+
+```text
+apps/macos (Swift/SwiftUI)      apps/harmonyos (ArkTS/ArkUI)
+        │                                │
+        │  SQLite + ChangeOperation log   │  RelationalStore + op log
+        └──────────────┬─────────────────┘
+                       │  SyncTransport
+        ┌──────────────┼────────────────────┐
+        │              │                    │
+  HTTP v1         S3 (encrypted)      WebDAV (encrypted)
+        │              │                    │
+ services/sync-server  └──── /contracts ────┘
+   (Go + SQLite)          shared schemas, merge rules,
+                          file format, fixtures
+```
+
+## 分层
+
+| 层 | 位置 | 职责 |
+| --- | --- | --- |
+| 契约 | `/contracts` | 字段、枚举、顺序规则、错误码；不得与实现分叉 |
+| 参考实现 | `internal/domain`, `internal/stats` | 纯逻辑：校验、合并、统计；三端测试的基准 |
+| 服务端 | `services/sync-server` | 认证、幂等操作日志、游标、设备管理 |
+| 客户端 | `apps/macos`, `apps/harmonyos` | 本地库、UI、导入、传输适配器、安全存储 |
+| 验收数据 | `tests/fixtures` | 跨平台共享的合并与统计夹具 |
+
+## 数据流（一次会话录入）
+
+```text
+用户提交
+  → 本地事务
+      ├─ play_sessions 行
+      ├─ change_operations 行（含 fieldVersions）
+      └─ sync_state（本地游标、待上传序号）
+  → UI 立即刷新（不等待网络）
+  → 2 秒防抖后触发同步
+      → push 未上传操作（按 opId 幂等）
+      → pull 游标之后的操作
+      → 逐条合并（字段级）
+      → 每批提交后推进游标
+```
+
+## 关键设计取舍
+
+1. **操作日志而非整行同步**：离线新增天然合并，冲突按字段解决，不需要服务端做业务合并。
+2. **每设备独立序号 + 向量游标**：不需要中心分配顺序，三种后端可共用同一套语义。
+3. **客户端生成 UUID**：离线可用，服务端不参与标识生成。
+4. **导入时长与本地会话分离**：Steam 累计时长永远不会伪造日期、热力图或连续天数。
+5. **墓碑而非物理删除**：可恢复，且旧设备不会复活已删除数据。
+6. **客户端加密只用于文件后端**：Go 服务依赖 HTTPS + 令牌；S3/WebDAV 依赖用户同步口令。
+7. **未知字段保留**：`EntityRecord` 保存原始 JSON，跨版本升级不丢数据。
+
+## 当前状态
+
+| 阶段 | 状态 |
+| --- | --- |
+| 1 协议与领域模型 | 完成 |
+| 2 Go 自部署服务 | 完成 |
+| 3 macOS 客户端 | 未开始 |
+| 4 HarmonyOS 客户端 | 未开始 |
+| 5 S3/WebDAV 与加密 | 未开始 |
+| 6 Steam 导入 | 未开始 |
+| 7 统计与跨端体验 | 未开始 |
+| 8 稳定性与发布 | 未开始 |

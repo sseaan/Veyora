@@ -1,0 +1,15 @@
+.git
+.gitignore
+data
+*.db
+*.db-wal
+*.db-shm
+apps/macos/.build
+apps/macos/build
+apps/harmonyos/**/build
+apps/harmonyos/**/.hvigor
+apps/harmonyos/**/oh_modules
+docs
+README.md
+PLAN.md
+LICENSE
