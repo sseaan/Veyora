@@ -123,14 +123,21 @@ public final class SyncEngine: ObservableObject {
         secrets: BackendSecrets,
         confirmedBackendSwitch: Bool = false
     ) async throws {
-        let target = input
-        if let active = backend, active != target.kind, !confirmedBackendSwitch {
+        if let active = backend, active != input.kind, !confirmedBackendSwitch {
             throw TransportError.validation("切换同步后端需要先确认")
         }
 
-        var candidate = target
+        // Merge over the persisted configuration so connecting one backend
+        // never erases the others' saved form values.
+        var candidate = store.loadBackendConfiguration()
+        candidate.kind = input.kind
+        switch input.kind {
+        case .selfHosted: candidate.goServerURL = input.goServerURL
+        case .s3: candidate.s3 = input.s3
+        case .webdav: candidate.webdav = input.webdav
+        }
         if candidate.kind == .selfHosted {
-            candidate.goServerURL = try SyncEndpoint.normalize(target.goServerURL).absoluteString
+            candidate.goServerURL = try SyncEndpoint.normalize(candidate.goServerURL).absoluteString
         }
         let trimmedSecrets = secrets.trimmed()
         if candidate.kind.requiresPassphrase {

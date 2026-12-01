@@ -466,7 +466,10 @@ struct SettingsView: View {
         syncError = nil
         connecting = true
         let stored = BackendSecrets.read(from: model.credentials)
-        var configuration = BackendConfiguration(kind: backendKind)
+        // Start from the persisted values so connecting one backend never
+        // erases the other backends' forms.
+        var configuration = model.store.loadBackendConfiguration()
+        configuration.kind = backendKind
         var secrets = stored
         switch backendKind {
         case .selfHosted:

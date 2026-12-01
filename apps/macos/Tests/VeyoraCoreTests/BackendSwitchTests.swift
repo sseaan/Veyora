@@ -195,6 +195,28 @@ final class BackendSwitchTests: XCTestCase {
         XCTAssertEqual(credentials.read(CredentialKeys.webdavPassword), "dav")
     }
 
+    func testConnectingOneBackendKeepsOtherBackendsSettings() async throws {
+        let transport = RecordingTransport()
+        let engine = makeEngine(transport: transport)
+        try await engine.connect(
+            configuration: s3Configuration(),
+            secrets: BackendSecrets(s3SecretAccessKey: "secret", passphrase: "correct horse battery"),
+            confirmedBackendSwitch: false
+        )
+        // A fresh WebDAV-only value object, as a form would produce it.
+        try await engine.connect(
+            configuration: webdavConfiguration(),
+            secrets: BackendSecrets(webdavPassword: "dav", passphrase: "correct horse battery"),
+            confirmedBackendSwitch: true
+        )
+
+        let saved = store.loadBackendConfiguration()
+        XCTAssertEqual(saved.kind, .webdav)
+        XCTAssertEqual(saved.webdav.baseURL, "https://dav.example.com/veyora")
+        XCTAssertEqual(saved.s3.bucket, "veyora", "the S3 form must survive a switch to WebDAV")
+        XCTAssertEqual(saved.s3.accessKeyId, "minio")
+    }
+
     func testFailedConnectLeavesConfiguredBackendUntouched() async throws {
         let transport = RecordingTransport()
         let engine = makeEngine(transport: transport)
