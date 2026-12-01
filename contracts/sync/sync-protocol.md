@@ -46,11 +46,13 @@ compare(a, b):
 
 | operation | payload | fieldVersions | 语义 |
 | --- | --- | --- | --- |
-| `create` | 完整业务字段（至少 `title`，会话至少 `gameId`/`playedOn`/`durationSeconds`） | 每个 payload 字段一条 | 创建；若本地已有更早的同 id 记录则按字段合并 |
+| `create` | 完整业务字段（游戏：`title`/`source`/`status`/`platformNames`；会话：`gameId`/`playedOn`/`durationSeconds`） | 每个 payload 字段一条 | 创建；若本地已有更早的同 id 记录则按字段合并 |
 | `update` | 仅变更字段 | 仅变更字段 | 字段级合并；显式 `null` 表示清空可选字段 |
 | `delete` | 空对象 | 空对象 | 墓碑。`deletedAt = op.createdAt`，其版本为 `{op.deviceId, op.sequence}` |
 
 `payload` 与 `fieldVersions` 的键必须一一对应，且 `fieldVersions[k].deviceId == op.deviceId`、`fieldVersions[k].counter <= op.sequence`。服务端用这些规则拒绝伪造或半写的操作。
+
+本版本不认识的字段必须**接受并原样保存**（前向兼容）：新客户端写入的字段在旧客户端上不参与 UI 和统计，但会在下次 push 时原样带回。已知字段仍按 schema 严格校验。
 
 ### 恢复删除
 

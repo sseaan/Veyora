@@ -89,7 +89,7 @@
     },
     {
       "description": "Every payload field needs a version stamp authored by the same device, with a counter no greater than the operation sequence.",
-      "x-veyora-note": "Enforced by domain.ChangeOperation.Validate: for each payload key k, fieldVersions[k] exists, fieldVersions[k].deviceId == deviceId and fieldVersions[k].counter <= sequence."
+      "x-veyora-note": "Enforced by domain.ChangeOperation.Validate: for each payload key k, fieldVersions[k] exists, fieldVersions[k].deviceId == deviceId and fieldVersions[k].counter <= sequence. A create must carry a complete entity: game requires title, source, status and platformNames; playSession requires gameId, playedOn and durationSeconds."
     }
   ]
 }

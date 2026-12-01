@@ -306,10 +306,6 @@ func TestOperationValidation(t *testing.T) {
 		{"counter beyond sequence", func(op *domain.ChangeOperation) {
 			op.FieldVersions["title"] = domain.VersionStamp{DeviceID: device, Counter: 3}
 		}},
-		{"unknown field", func(op *domain.ChangeOperation) {
-			op.Payload["bogus"] = json.RawMessage(`1`)
-			op.FieldVersions["bogus"] = domain.VersionStamp{DeviceID: device, Counter: 2}
-		}},
 		{"future schema", func(op *domain.ChangeOperation) { op.SchemaVersion = 2 }},
 		{"delete with payload", func(op *domain.ChangeOperation) { op.Operation = domain.OpDelete }},
 	}
@@ -321,6 +317,55 @@ func TestOperationValidation(t *testing.T) {
 		if err := op.Validate(); err == nil {
 			t.Errorf("%s: expected error", m.name)
 		}
+	}
+}
+
+func TestUnknownFieldsArePreserved(t *testing.T) {
+	device := testDevice
+	m := domain.NewMaterializer(device)
+	op := domain.ChangeOperation{
+		OpID:          "a0000001-0000-4000-8000-000000000009",
+		DeviceID:      device,
+		Sequence:      1,
+		EntityType:    domain.EntityGame,
+		EntityID:      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+		Operation:     domain.OpCreate,
+		Payload:       map[string]json.RawMessage{"title": json.RawMessage(`"Hades"`), "source": json.RawMessage(`"local"`), "status": json.RawMessage(`"backlog"`), "platformNames": json.RawMessage(`["Steam"]`)},
+		FieldVersions: domain.FieldVersions{"title": {DeviceID: device, Counter: 1}, "source": {DeviceID: device, Counter: 1}, "status": {DeviceID: device, Counter: 1}, "platformNames": {DeviceID: device, Counter: 1}},
+		CreatedAt:     timeNow(),
+		SchemaVersion: domain.SchemaVersion,
+	}
+	if err := op.Validate(); err != nil {
+		t.Fatalf("valid op rejected: %v", err)
+	}
+	if _, err := m.Apply(op); err != nil {
+		t.Fatal(err)
+	}
+	update := domain.ChangeOperation{
+		OpID:          "a0000002-0000-4000-8000-000000000010",
+		DeviceID:      device,
+		Sequence:      2,
+		EntityType:    domain.EntityGame,
+		EntityID:      op.EntityID,
+		Operation:     domain.OpUpdate,
+		Payload:       map[string]json.RawMessage{"futureFlag": json.RawMessage(`true`)},
+		FieldVersions: domain.FieldVersions{"futureFlag": {DeviceID: device, Counter: 2}},
+		CreatedAt:     timeNow(),
+		SchemaVersion: domain.SchemaVersion,
+	}
+	if err := update.Validate(); err != nil {
+		t.Fatalf("unknown field must be accepted: %v", err)
+	}
+	out, err := m.Apply(update)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Conflicts) != 0 {
+		t.Fatalf("unexpected conflicts: %+v", out.Conflicts)
+	}
+	rec := m.Game(op.EntityID)
+	if rec == nil || string(rec.Fields["futureFlag"]) != "true" {
+		t.Fatalf("unknown field was not preserved: %+v", rec)
 	}
 }
 

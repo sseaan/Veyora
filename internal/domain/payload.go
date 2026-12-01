@@ -20,7 +20,8 @@ func ValidatePayload(entityType EntityType, payload map[string]json.RawMessage) 
 	fields := map[string]string{}
 	for field, raw := range payload {
 		if !containsString(entityType.FieldNames(), field) {
-			fields[field] = "unknown field for " + string(entityType)
+			// Forward compatibility: unknown fields are stored and re-published
+			// untouched, so they must not be rejected here.
 			continue
 		}
 		if err := validateFieldValue(entityType, field, raw); err != nil {

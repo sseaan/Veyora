@@ -495,7 +495,7 @@ func statsDataset() gameDoc {
 		{
 			ID: "77777777-7777-4777-8777-777777777777", Source: domain.SourceLocal,
 			Title: "Deleted Game", NormalizedTitle: "deleted game", PlatformNames: []string{"Steam"},
-			Status:    domain.StatusDropped,
+			Status: domain.StatusDropped, Tags: []string{}, Genres: []string{},
 			CreatedAt: mustTime("2026-01-01T00:00:00Z"), UpdatedAt: mustTime("2026-02-01T00:00:00Z"),
 			DeletedAt:     ptrTime(mustTime("2026-02-01T00:00:00Z")),
 			FieldVersions: domain.FieldVersions{},

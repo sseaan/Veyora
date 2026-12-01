@@ -36,7 +36,23 @@ func registerDevice(t *testing.T, st *store.Store, id domain.DeviceID, name stri
 	}
 }
 
+// gamePayload mirrors what a real client sends on create: a create must carry
+// a complete entity, not just a title.
+func gamePayload(title string) map[string]json.RawMessage {
+	return map[string]json.RawMessage{
+		"title":         mustRaw(title),
+		"source":        mustRaw("local"),
+		"status":        mustRaw("backlog"),
+		"platformNames": mustRaw([]string{"Steam"}),
+	}
+}
+
 func makeOp(device domain.DeviceID, seq uint64, entityID, title string, createdAt time.Time) domain.ChangeOperation {
+	payload := gamePayload(title)
+	versions := domain.FieldVersions{}
+	for field := range payload {
+		versions[field] = domain.VersionStamp{DeviceID: device, Counter: seq}
+	}
 	return domain.ChangeOperation{
 		OpID:          domain.NewID(),
 		DeviceID:      device,
@@ -44,8 +60,8 @@ func makeOp(device domain.DeviceID, seq uint64, entityID, title string, createdA
 		EntityType:    domain.EntityGame,
 		EntityID:      entityID,
 		Operation:     domain.OpCreate,
-		Payload:       map[string]json.RawMessage{"title": mustRaw(title)},
-		FieldVersions: domain.FieldVersions{"title": {DeviceID: device, Counter: seq}},
+		Payload:       payload,
+		FieldVersions: versions,
 		CreatedAt:     createdAt,
 		SchemaVersion: domain.SchemaVersion,
 	}
@@ -229,8 +245,10 @@ func TestPushRejectsOpIDReuseWithDifferentContent(t *testing.T) {
 
 	reused := op
 	reused.Sequence = 2
-	reused.Payload = map[string]json.RawMessage{"title": mustRaw("Hades II")}
-	reused.FieldVersions = domain.FieldVersions{"title": {DeviceID: devA, Counter: 2}}
+	reused.Payload = gamePayload("Hades II")
+	for field := range reused.Payload {
+		reused.FieldVersions[field] = domain.VersionStamp{DeviceID: devA, Counter: 2}
+	}
 	resp := push(t, st, devA, []domain.ChangeOperation{reused})
 	if len(resp.Rejected) != 1 || resp.Rejected[0].Code != domain.CodeConflict {
 		t.Fatalf("expected conflict, got %+v", resp)

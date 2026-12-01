@@ -214,9 +214,6 @@ func TestGameValidation(t *testing.T) {
 		{"updated before created", func(g *domain.Game) {
 			g.UpdatedAt = g.CreatedAt.Add(-time.Hour)
 		}},
-		{"unknown version field", func(g *domain.Game) {
-			g.FieldVersions["nope"] = domain.VersionStamp{DeviceID: testDevice, Counter: 1}
-		}},
 		{"invalid id", func(g *domain.Game) { g.ID = "not-a-uuid" }},
 	}
 	for _, m := range mutations {

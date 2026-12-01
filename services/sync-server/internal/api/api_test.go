@@ -144,11 +144,21 @@ func TestPushAndPullRoundTrip(t *testing.T) {
 	env.register(t, other, "Phone")
 
 	entityID := domain.NewID()
+	payload := map[string]json.RawMessage{
+		"title":         json.RawMessage(`"Hades"`),
+		"source":        json.RawMessage(`"local"`),
+		"status":        json.RawMessage(`"backlog"`),
+		"platformNames": json.RawMessage(`["Steam"]`),
+	}
+	versions := domain.FieldVersions{}
+	for field := range payload {
+		versions[field] = domain.VersionStamp{DeviceID: device, Counter: 1}
+	}
 	op := domain.ChangeOperation{
 		OpID: domain.NewID(), DeviceID: device, Sequence: 1,
 		EntityType: domain.EntityGame, EntityID: entityID, Operation: domain.OpCreate,
-		Payload:       map[string]json.RawMessage{"title": json.RawMessage(`"Hades"`)},
-		FieldVersions: domain.FieldVersions{"title": {DeviceID: device, Counter: 1}},
+		Payload:       payload,
+		FieldVersions: versions,
 		CreatedAt:     time.Now().UTC(), SchemaVersion: domain.SchemaVersion,
 	}
 	pushReq := domain.PushRequest{
@@ -276,9 +286,17 @@ func TestBatchLimitEnforced(t *testing.T) {
 		ops = append(ops, domain.ChangeOperation{
 			OpID: domain.NewID(), DeviceID: device, Sequence: i,
 			EntityType: domain.EntityGame, EntityID: id, Operation: domain.OpCreate,
-			Payload:       map[string]json.RawMessage{"title": json.RawMessage(`"G` + strconv.FormatUint(i, 10) + `"`)},
-			FieldVersions: domain.FieldVersions{"title": {DeviceID: device, Counter: i}},
-			CreatedAt:     time.Now().UTC(), SchemaVersion: domain.SchemaVersion,
+			Payload: map[string]json.RawMessage{
+				"title":         json.RawMessage(`"G` + strconv.FormatUint(i, 10) + `"`),
+				"source":        json.RawMessage(`"local"`),
+				"status":        json.RawMessage(`"backlog"`),
+				"platformNames": json.RawMessage(`["Steam"]`),
+			},
+			FieldVersions: domain.FieldVersions{
+				"title": {DeviceID: device, Counter: i}, "source": {DeviceID: device, Counter: i},
+				"status": {DeviceID: device, Counter: i}, "platformNames": {DeviceID: device, Counter: i},
+			},
+			CreatedAt: time.Now().UTC(), SchemaVersion: domain.SchemaVersion,
 		})
 	}
 	resp, body := env.do(t, http.MethodPost, "/v1/sync/push", domain.PushRequest{
@@ -303,9 +321,15 @@ func TestDeviceRevocationBlocksPush(t *testing.T) {
 		Operations: []domain.ChangeOperation{{
 			OpID: domain.NewID(), DeviceID: device, Sequence: 1,
 			EntityType: domain.EntityGame, EntityID: domain.NewID(), Operation: domain.OpCreate,
-			Payload:       map[string]json.RawMessage{"title": json.RawMessage(`"X"`)},
-			FieldVersions: domain.FieldVersions{"title": {DeviceID: device, Counter: 1}},
-			CreatedAt:     time.Now().UTC(), SchemaVersion: domain.SchemaVersion,
+			Payload: map[string]json.RawMessage{
+				"title": json.RawMessage(`"X"`), "source": json.RawMessage(`"local"`),
+				"status": json.RawMessage(`"backlog"`), "platformNames": json.RawMessage(`["Steam"]`),
+			},
+			FieldVersions: domain.FieldVersions{
+				"title": {DeviceID: device, Counter: 1}, "source": {DeviceID: device, Counter: 1},
+				"status": {DeviceID: device, Counter: 1}, "platformNames": {DeviceID: device, Counter: 1},
+			},
+			CreatedAt: time.Now().UTC(), SchemaVersion: domain.SchemaVersion,
 		}},
 	}, env.token)
 	if resp.StatusCode != http.StatusForbidden {

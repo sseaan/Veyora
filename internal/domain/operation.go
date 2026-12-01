@@ -112,9 +112,9 @@ func (op *ChangeOperation) Validate() error {
 	}
 	allowed := op.EntityType.FieldNames()
 	for field, raw := range op.Payload {
-		if !containsString(allowed, field) {
-			return fmt.Errorf("payload: unknown field %q for %s", field, op.EntityType)
-		}
+		// Unknown fields are accepted on purpose: a newer client may write
+		// fields this build does not model yet, and dropping or rejecting them
+		// would destroy data during a rolling upgrade.
 		stamp, ok := op.FieldVersions[field]
 		if !ok {
 			return fmt.Errorf("fieldVersions: missing version for payload field %q", field)
@@ -131,11 +131,20 @@ func (op *ChangeOperation) Validate() error {
 		if len(raw) == 0 {
 			return fmt.Errorf("payload.%s: missing value", field)
 		}
+		if containsString(allowed, field) {
+			if err := validateFieldValue(op.EntityType, field, raw); err != nil {
+				return fmt.Errorf("payload.%s: %w", field, err)
+			}
+		}
 	}
 	if op.Operation == OpCreate {
 		if op.EntityType == EntityGame {
-			if _, ok := op.Payload["title"]; !ok {
-				return fmt.Errorf("payload.title: required on create")
+			// A create must carry the fields the full record requires, otherwise
+			// every reader would have to tolerate a half-formed entity.
+			for _, field := range []string{"title", "source", "status", "platformNames"} {
+				if _, ok := op.Payload[field]; !ok {
+					return fmt.Errorf("payload.%s: required on create", field)
+				}
 			}
 		} else {
 			if _, ok := op.Payload["gameId"]; !ok {

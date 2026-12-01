@@ -183,9 +183,8 @@ func (g *Game) Validate() error {
 		if err := stamp.Validate(); err != nil {
 			return fmt.Errorf("fieldVersions.%s: %w", field, err)
 		}
-		if !containsString(GameFieldNames, field) {
-			return fmt.Errorf("fieldVersions: unknown field %q", field)
-		}
+		// Unknown field names belong to a newer schema and are preserved
+		// verbatim, so they are not an error here.
 	}
 	return nil
 }

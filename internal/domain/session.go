@@ -99,9 +99,6 @@ func (s *PlaySession) Validate() error {
 		if err := stamp.Validate(); err != nil {
 			return fmt.Errorf("fieldVersions.%s: %w", field, err)
 		}
-		if !containsString(SessionFieldNames, field) {
-			return fmt.Errorf("fieldVersions: unknown field %q", field)
-		}
 	}
 	return nil
 }

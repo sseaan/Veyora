@@ -252,8 +252,12 @@ func (m *Materializer) Apply(op ChangeOperation) (ApplyOutcome, error) {
 		if incoming.IsZero() {
 			return out, NewError(CodeValidationFailed, fmt.Sprintf("fieldVersions: missing version for %q", field))
 		}
-		if err := validateFieldValue(op.EntityType, field, raw); err != nil {
-			return out, ValidationError(map[string]string{field: err.Error()})
+		// Unknown fields are accepted and stored verbatim; only fields this build
+		// models are checked against their contract.
+		if containsString(op.EntityType.FieldNames(), field) {
+			if err := validateFieldValue(op.EntityType, field, raw); err != nil {
+				return out, ValidationError(map[string]string{field: err.Error()})
+			}
 		}
 		canonical, err := CompactRawJSON(raw)
 		if err != nil {
