@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "format": "sync-v1",
+  "prefix": "veyora-sync",
+  "createdAt": "2026-02-01T09:00:00Z",
+  "updatedAt": "2026-02-01T09:30:00Z",
+  "revision": 3,
+  "devices": [
+    {
+      "deviceId": "11111111-1111-4111-8111-111111111111",
+      "displayName": "Sean 的 Mac",
+      "platform": "macos",
+      "lastSeenAt": "2026-02-01T09:30:00Z"
+    },
+    {
+      "deviceId": "22222222-2222-4222-8222-222222222222",
+      "displayName": "Pixel \u003c\u0026\u003e \"/\" 🎮",
+      "platform": "harmonyos",
+      "lastSeenAt": "2026-02-01T09:05:00Z"
+    }
+  ],
+  "chunks": [
+    {
+      "deviceId": "11111111-1111-4111-8111-111111111111",
+      "start": 1,
+      "end": 2,
+      "path": "changes/11111111-1111-4111-8111-111111111111/0000000001-0000000002.json.enc",
+      "operationCount": 2,
+      "maxSequence": 2,
+      "sha256": "aa11bb22cc33dd44ee55ff6677889900aabbccddeeff00112233445566778899"
+    },
+    {
+      "deviceId": "11111111-1111-4111-8111-111111111111",
+      "start": 3,
+      "end": 3,
+      "path": "changes/11111111-1111-4111-8111-111111111111/0000000003-0000000003.json.enc",
+      "operationCount": 1,
+      "maxSequence": 3,
+      "sha256": "bb22cc33dd44ee55ff6677889900aabbccddeeff00112233445566778899aa11"
+    }
+  ],
+  "snapshots": [
+    {
+      "id": "5f0f2b1c-9f4e-4f0a-9b2c-3d4e5f607182",
+      "path": "snapshots/5f0f2b1c-9f4e-4f0a-9b2c-3d4e5f607182.json.enc",
+      "upTo": {
+        "11111111-1111-4111-8111-111111111111": 2,
+        "22222222-2222-4222-8222-222222222222": 1
+      },
+      "createdAt": "2026-02-01T09:20:00Z",
+      "sha256": "cc33dd44ee55ff6677889900aabbccddeeff00112233445566778899aa11bb22"
+    }
+  ],
+  "checksum": "c00e307bb4b6e2ca43fde32cc8f0f59c11762c02c0da94fd053790c92211e714"
+}

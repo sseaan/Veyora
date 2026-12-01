@@ -4,8 +4,11 @@ import {
 } from '../../domain/Models';
 import { DeviceIdentity } from '../../data/DeviceIdentity';
 import { SyncStore } from '../../data/SyncStore';
-import { SyncException, HttpTransport } from './HttpTransport';
-import { Credentials } from './Credentials';
+import { SyncException } from './HttpTransport';
+import { SyncTransport } from './Transport';
+import { BackendSecrets, Credentials } from './Credentials';
+import { BACKEND_GO, BackendSettings, Backends, SwitchPlan, emptyBackendSettings } from './Backends';
+import { FileSnapshot } from './file/Manifest';
 import { fromWireOperation, mergeCursor, toWireOperation } from './Wire';
 
 /**
@@ -15,20 +18,33 @@ import { fromWireOperation, mergeCursor, toWireOperation } from './Wire';
  */
 export class SyncService {
   private static context: common.Context | null = null;
-  private static transport: HttpTransport | null = null;
+  private static transport: SyncTransport | null = null;
+  private static settings: BackendSettings = emptyBackendSettings();
   private static syncing: boolean = false;
   private static debounceTimer: number = -1;
 
   static async initialize(context: common.Context): Promise<void> {
     SyncService.context = context;
-    const url: string = await SyncStore.serverURL(context);
-    const token: string | null = await Credentials.loadToken();
-    if (url.length > 0 && token !== null) {
-      SyncService.transport = new HttpTransport(url, token);
-      SyncService.publish('idle', '');
-    } else {
+    const configured: string | null = await Backends.configuredKind(context);
+    if (configured === null) {
       SyncService.transport = null;
+      SyncService.settings = await Backends.load(context);
       SyncService.publish('disabled', '');
+      await SyncService.refreshCounts(context);
+      return;
+    }
+
+    const settings: BackendSettings = await Backends.load(context);
+    settings.kind = configured;
+    SyncService.settings = settings;
+    const secrets: BackendSecrets = await Credentials.loadSecrets();
+    try {
+      SyncService.transport = await Backends.makeTransport(context, settings, secrets);
+      SyncService.publish('idle', '');
+    } catch (error) {
+      SyncService.transport = null;
+      const failure: SyncException = error as SyncException;
+      SyncService.publish('failed', failure.message);
     }
     await SyncService.refreshCounts(context);
     if (SyncService.transport !== null) {
@@ -40,23 +56,80 @@ export class SyncService {
     return SyncService.transport !== null;
   }
 
+  static configuredKind(): string {
+    return SyncService.settings.kind;
+  }
+
+  static currentSettings(): BackendSettings {
+    return SyncService.settings;
+  }
+
+  /** Legacy Go-service entry point used by onboarding. */
   static async connect(context: common.Context, rawURL: string, token: string): Promise<void> {
     const trimmedToken: string = token.trim();
     if (trimmedToken.length === 0) {
       throw new SyncException('invalid_configuration', '请填写同步令牌');
     }
     const url: string = SyncService.normalizeURL(rawURL);
-    const candidate: HttpTransport = new HttpTransport(url, trimmedToken);
-    await candidate.health();
-    await candidate.register(DeviceIdentity.current());
+    const settings: BackendSettings = await Backends.load(context);
+    settings.kind = BACKEND_GO;
+    settings.goServerURL = url;
+    const secrets: BackendSecrets = await Credentials.loadSecrets();
+    secrets.goToken = trimmedToken;
+    await SyncService.connectBackend(context, settings, secrets, true);
+  }
 
-    await Credentials.saveToken(trimmedToken);
-    await SyncStore.setServerURL(context, url);
-    await SyncStore.setRegistered(context, true);
+  /**
+   * Connects any backend. Switching away from a different configured backend
+   * requires explicit confirmation so data is never moved silently.
+   */
+  static async connectBackend(
+    context: common.Context,
+    settings: BackendSettings,
+    secrets: BackendSecrets,
+    confirmed: boolean
+  ): Promise<void> {
+    const active: string | null = await Backends.configuredKind(context);
+    if (SyncService.transport !== null && active !== null && active !== settings.kind && !confirmed) {
+      throw new SyncException('validation_failed', '切换同步后端需要先确认', false);
+    }
+
+    const candidate: BackendSettings = {
+      kind: settings.kind,
+      goServerURL: settings.kind === BACKEND_GO ? SyncService.normalizeURL(settings.goServerURL) : settings.goServerURL.trim(),
+      s3: settings.s3,
+      webdav: settings.webdav
+    };
+    const candidateSecrets: BackendSecrets = {
+      goToken: secrets.goToken.trim(),
+      s3SecretAccessKey: secrets.s3SecretAccessKey.trim(),
+      webdavPassword: secrets.webdavPassword,
+      passphrase: secrets.passphrase
+    };
+
+    const transport: SyncTransport = await Backends.makeTransport(context, candidate, candidateSecrets);
+    await transport.health();
+    await transport.register(DeviceIdentity.current());
+
+    await Credentials.saveSecrets(candidateSecrets);
+    if (candidateSecrets.goToken.length > 0) {
+      await Credentials.saveToken(candidateSecrets.goToken);
+    }
+    await Backends.save(context, candidate);
+    if (active !== candidate.kind) {
+      await Backends.resetSyncState(context, active === null ? '' : active);
+    }
+
     SyncService.context = context;
-    SyncService.transport = candidate;
+    SyncService.settings = candidate;
+    SyncService.transport = transport;
     SyncService.publish('idle', '');
+    await SyncService.refreshCounts(context);
     await SyncService.syncNow(context);
+  }
+
+  static switchPlan(context: common.Context, kind: string): Promise<SwitchPlan> {
+    return Backends.switchPlan(context, kind);
   }
 
   static async disconnect(context: common.Context): Promise<void> {
@@ -64,11 +137,10 @@ export class SyncService {
       clearTimeout(SyncService.debounceTimer);
       SyncService.debounceTimer = -1;
     }
-    await Credentials.clear();
-    await SyncStore.setServerURL(context, null);
-    await SyncStore.setResumeToken(context, '');
-    await SyncStore.setRegistered(context, false);
+    await Credentials.clearAll();
+    await Backends.markDisconnected(context);
     SyncService.transport = null;
+    SyncService.settings = await Backends.load(context);
     SyncService.publish('disabled', '');
     await SyncService.refreshCounts(context);
   }
@@ -89,7 +161,7 @@ export class SyncService {
   }
 
   static async syncNow(context: common.Context): Promise<void> {
-    const transport: HttpTransport | null = SyncService.transport;
+    const transport: SyncTransport | null = SyncService.transport;
     if (transport === null) {
       SyncService.publish('disabled', '');
       return;
@@ -106,8 +178,12 @@ export class SyncService {
         await transport.register(DeviceIdentity.current());
         await SyncStore.setRegistered(context, true);
       }
+      changed = await SyncService.bootstrapSnapshotIfEmpty(context, transport);
       await SyncService.pushPending(context, transport);
-      changed = await SyncService.pullAll(context, transport);
+      const pulled: boolean = await SyncService.pullAll(context, transport);
+      if (pulled) {
+        changed = true;
+      }
       await SyncStore.recordSuccess(context);
       SyncService.publish('idle', '');
     } catch (error) {
@@ -124,7 +200,26 @@ export class SyncService {
     }
   }
 
-  private static async pushPending(context: common.Context, transport: HttpTransport): Promise<void> {
+  /**
+   * A brand-new install on a file backend can jump to the latest snapshot
+   * instead of replaying every chunk. Never runs when local data exists.
+   */
+  private static async bootstrapSnapshotIfEmpty(
+    context: common.Context,
+    transport: SyncTransport
+  ): Promise<boolean> {
+    if (!await SyncStore.isEmptyForBootstrap(context)) {
+      return false;
+    }
+    const snapshot: FileSnapshot | null = await transport.latestSnapshot();
+    if (snapshot === null) {
+      return false;
+    }
+    await SyncStore.importSnapshot(context, snapshot);
+    return true;
+  }
+
+  private static async pushPending(context: common.Context, transport: SyncTransport): Promise<void> {
     const pageSize: number = 200;
     for (let page = 0; page < 1000; page++) {
       const operations: ChangeOperation[] = await SyncStore.pendingOperations(context, pageSize);
@@ -162,7 +257,7 @@ export class SyncService {
     }
   }
 
-  private static async pullAll(context: common.Context, transport: HttpTransport): Promise<boolean> {
+  private static async pullAll(context: common.Context, transport: SyncTransport): Promise<boolean> {
     let cursor: Record<string, number> = await SyncStore.cursor(context);
     let resume: string = await SyncStore.resumeToken(context);
     let changed: boolean = false;

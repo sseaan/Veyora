@@ -3,6 +3,8 @@ import { BusinessError } from '@kit.BasicServicesKit';
 import {
   Device, HealthWire, PullRequestWire, PullResponseWire, PushRequestWire, PushResponseWire
 } from '../../domain/Models';
+import { SyncTransport } from './Transport';
+import { FileSnapshot } from './file/Manifest';
 
 export class SyncException extends Error {
   code: string;
@@ -29,7 +31,7 @@ interface RegisterBody {
 }
 
 /** JSON over HTTP against the self-hosted Go service. */
-export class HttpTransport {
+export class HttpTransport implements SyncTransport {
   private baseURL: string;
   private token: string;
 
@@ -61,6 +63,11 @@ export class HttpTransport {
 
   async pull(request: PullRequestWire): Promise<PullResponseWire> {
     return this.request<PullResponseWire>('/v1/sync/pull', http.RequestMethod.POST, request, true);
+  }
+
+  /** HTTP backends are chunk-free, so there is never a snapshot to bootstrap. */
+  async latestSnapshot(): Promise<FileSnapshot | null> {
+    return null;
   }
 
   private async request<T>(

@@ -1,0 +1,106 @@
+{
+  "createdAt": "2026-02-01T09:30:00Z",
+  "cursor": {
+    "11111111-1111-4111-8111-111111111111": 3,
+    "22222222-2222-4222-8222-222222222222": 3
+  },
+  "deviceId": "22222222-2222-4222-8222-222222222222",
+  "format": "sync-v1",
+  "games": [
+    {
+      "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "source": "local",
+      "sourceGameId": null,
+      "title": "Outer Wilds",
+      "normalizedTitle": "outer wilds",
+      "coverURL": null,
+      "platformNames": [
+        "Steam"
+      ],
+      "status": "completed",
+      "rating": null,
+      "tags": [
+        "adventure"
+      ],
+      "genres": [
+        "Adventure"
+      ],
+      "releaseYear": 2019,
+      "startedAt": "2026-02-01",
+      "completedAt": "2026-02-10",
+      "notes": null,
+      "importedPlaytimeSeconds": 0,
+      "createdAt": "2026-02-01T09:10:00Z",
+      "updatedAt": "2026-02-01T09:10:00Z",
+      "deletedAt": null,
+      "fieldVersions": {
+        "completedAt": {
+          "deviceId": "22222222-2222-4222-8222-222222222222",
+          "counter": 3
+        },
+        "status": {
+          "deviceId": "22222222-2222-4222-8222-222222222222",
+          "counter": 2
+        },
+        "title": {
+          "deviceId": "22222222-2222-4222-8222-222222222222",
+          "counter": 1
+        }
+      }
+    }
+  ],
+  "schemaVersion": 1,
+  "sessions": [
+    {
+      "id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "gameId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "playedOn": "2026-01-05",
+      "startedAt": null,
+      "endedAt": null,
+      "durationSeconds": 3600,
+      "platformName": null,
+      "note": "第一次通关",
+      "createdAt": "2026-02-01T09:00:00Z",
+      "updatedAt": "2026-02-01T09:00:00Z",
+      "deletedAt": null,
+      "fieldVersions": {
+        "durationSeconds": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "note": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        },
+        "playedOn": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 1
+        }
+      }
+    },
+    {
+      "id": "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+      "gameId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "playedOn": "2026-01-05",
+      "startedAt": null,
+      "endedAt": null,
+      "durationSeconds": 3600,
+      "platformName": null,
+      "note": null,
+      "createdAt": "2026-02-01T09:00:00Z",
+      "updatedAt": "2026-02-01T09:00:00Z",
+      "deletedAt": "2026-02-01T09:20:00Z",
+      "fieldVersions": {
+        "durationSeconds": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 4
+        },
+        "playedOn": {
+          "deviceId": "11111111-1111-4111-8111-111111111111",
+          "counter": 4
+        }
+      }
+    }
+  ],
+  "snapshotId": "5f0f2b1c-9f4e-4f0a-9b2c-3d4e5f607182"
+}

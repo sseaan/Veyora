@@ -1,8 +1,10 @@
 import { relationalStore } from '@kit.ArkData';
 import { common } from '@kit.AbilityKit';
-import { ChangeOperation, ConflictRecord, EntityRecord, SCHEMA_VERSION } from '../domain/Models';
+import { ChangeOperation, ConflictRecord, EntityRecord, Game, PlaySession, SCHEMA_VERSION } from '../domain/Models';
 import { MergeEngine, MergeOutcome, extraFields } from '../domain/MergeEngine';
 import { VersionStamp, maxCounter } from '../domain/VersionStamp';
+import { FileSnapshot } from '../services/sync/file/Manifest';
+import { SnapshotCodec } from '../services/sync/file/Manifest';
 import { Database } from './Database';
 import { Settings } from './Settings';
 import { nowIso } from '../domain/Time';
@@ -314,6 +316,87 @@ export class SyncStore {
     await Settings.set(context, 'sync.deviceRegistered', registered ? '1' : null);
   }
 
+  static async gameCount(context: common.Context): Promise<number> {
+    const store: relationalStore.RdbStore = await Database.get(context);
+    return SyncStore.count(store, 'SELECT COUNT(1) AS count FROM games WHERE deleted_at IS NULL');
+  }
+
+  // MARK: - Snapshot bootstrap (S3 / WebDAV)
+
+  /** True only when this install never held data; snapshots may only replace that. */
+  static async isEmptyForBootstrap(context: common.Context): Promise<boolean> {
+    const store: relationalStore.RdbStore = await Database.get(context);
+    const tables: string[] = ['games', 'play_sessions', 'change_operations', 'applied_operations'];
+    for (let i = 0; i < tables.length; i++) {
+      const count: number = await SyncStore.count(store, `SELECT COUNT(1) AS count FROM ${tables[i]}`);
+      if (count > 0) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /** Materialized state used when this device writes a snapshot. */
+  static async localSnapshot(context: common.Context): Promise<LocalSnapshot> {
+    const store: relationalStore.RdbStore = await Database.get(context);
+    const cursor: Record<string, number> = await SyncStore.cursorIn(store);
+    const games: Game[] = [];
+    const gameRows: relationalStore.ResultSet = await store.querySql('SELECT * FROM games ORDER BY updated_at DESC');
+    try {
+      while (gameRows.goToNextRow()) {
+        games.push(gameFromResult(gameRows));
+      }
+    } finally {
+      gameRows.close();
+    }
+    const sessions: PlaySession[] = [];
+    const sessionRows: relationalStore.ResultSet = await store.querySql(
+      'SELECT * FROM play_sessions ORDER BY played_on DESC, created_at DESC'
+    );
+    try {
+      while (sessionRows.goToNextRow()) {
+        sessions.push(sessionFromResult(sessionRows));
+      }
+    } finally {
+      sessionRows.close();
+    }
+    return { cursor: cursor, games: games, sessions: sessions };
+  }
+
+  /** Imports a bootstrap snapshot without generating local change operations. */
+  static async importSnapshot(context: common.Context, snapshot: FileSnapshot): Promise<void> {
+    const store: relationalStore.RdbStore = await Database.get(context);
+    await store.beginTransaction();
+    try {
+      for (let i = 0; i < snapshot.games.length; i++) {
+        await saveGame(store, snapshot.games[i], {});
+      }
+      for (let i = 0; i < snapshot.sessions.length; i++) {
+        await saveSession(store, snapshot.sessions[i], {});
+      }
+      const cursor: Record<string, number> = await SyncStore.cursorIn(store);
+      const keys: string[] = Object.keys(snapshot.cursor);
+      for (let i = 0; i < keys.length; i++) {
+        const value: number = snapshot.cursor[keys[i]];
+        const current: number = cursor[keys[i]] === undefined ? 0 : cursor[keys[i]];
+        if (value > current) {
+          cursor[keys[i]] = value;
+        }
+      }
+      await Settings.setIn(store, 'sync.cursor', JSON.stringify(cursor));
+      const observed: number = SnapshotCodec.maxCounter(snapshot);
+      const clock: number = await Settings.localClock(store);
+      if (observed > clock) {
+        await Settings.setLocalClock(store, observed);
+      }
+      await Settings.setIn(store, 'sync.snapshotImportedAt', nowIso());
+      await store.commit();
+    } catch (error) {
+      await store.rollBack();
+      throw error as Error;
+    }
+  }
+
   static async serverURL(context: common.Context): Promise<string> {
     return Settings.getOr(context, 'sync.serverURL', '');
   }
@@ -324,3 +407,10 @@ export class SyncStore {
 }
 
 export { gameFromResult, sessionFromResult };
+
+/** Materialized state handed to a file backend when it writes a snapshot. */
+export interface LocalSnapshot {
+  cursor: Record<string, number>;
+  games: Game[];
+  sessions: PlaySession[];
+}

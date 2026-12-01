@@ -8,6 +8,11 @@ import { SessionStore } from '../data/SessionStore';
 import { SyncStore } from '../data/SyncStore';
 import { SyncService } from '../services/sync/SyncService';
 import { ConflictService } from '../services/sync/ConflictService';
+import {
+  BACKEND_GO, BACKEND_S3, BACKEND_WEBDAV, BACKENDS, BackendSettings, Backends, SwitchPlan, backendDetail,
+  backendLabel, backendRequiresPassphrase
+} from '../services/sync/Backends';
+import { BackendSecrets, SECRET_PASSPHRASE, SECRET_S3, SECRET_WEBDAV, Credentials, emptySecrets } from '../services/sync/Credentials';
 import { formatTimestamp } from '../domain/Time';
 
 @Component
@@ -22,6 +27,31 @@ export struct SettingsPage {
   @State connecting: boolean = false;
   @State message: string = '';
   @State isConfigured: boolean = false;
+  @State backendKind: string = BACKEND_GO;
+  @State currentKind: string = BACKEND_GO;
+  @State goURL: string = '';
+  @State goToken: string = '';
+  @State s3Endpoint: string = '';
+  @State s3Bucket: string = '';
+  @State s3Region: string = 'us-east-1';
+  @State s3Prefix: string = 'veyora-sync';
+  @State s3AccessKeyId: string = '';
+  @State s3Secret: string = '';
+  @State s3PathStyle: boolean = true;
+  @State webdavURL: string = '';
+  @State webdavPrefix: string = 'veyora-sync';
+  @State webdavUsername: string = '';
+  @State webdavPassword: string = '';
+  @State passphrase: string = '';
+  @State passphraseAccepted: boolean = false;
+  @State switchAccepted: boolean = false;
+  @State plan: SwitchPlan = {
+    from: '', to: BACKEND_GO, requiresConfirmation: false, pendingUploads: 0, localGames: 0, warnings: []
+  };
+  @State hasStoredToken: boolean = false;
+  @State hasStoredS3Secret: boolean = false;
+  @State hasStoredWebdavPassword: boolean = false;
+  @State hasStoredPassphrase: boolean = false;
   @StorageLink('sync.phase') phase: string = 'disabled';
   @StorageLink('sync.pending') pending: number = 0;
   @StorageLink('sync.conflicts') conflictCount: number = 0;
@@ -40,13 +70,32 @@ export struct SettingsPage {
   private async reload(): Promise<void> {
     const context: common.Context = getContext(this) as common.Context;
     try {
-      this.serverURL = await SyncStore.serverURL(context);
       this.deviceName = DeviceIdentity.deviceName();
+      const settings: BackendSettings = await Backends.load(context);
+      const configured: string | null = await Backends.configuredKind(context);
+      this.isConfigured = SyncService.isConfigured();
+      this.currentKind = configured === null ? settings.kind : configured;
+      this.backendKind = this.currentKind;
+      this.serverURL = settings.goServerURL;
+      this.goURL = settings.goServerURL;
+      this.s3Endpoint = settings.s3.endpoint;
+      this.s3Bucket = settings.s3.bucket;
+      this.s3Region = settings.s3.region.length === 0 ? 'us-east-1' : settings.s3.region;
+      this.s3Prefix = settings.s3.prefix.length === 0 ? 'veyora-sync' : settings.s3.prefix;
+      this.s3AccessKeyId = settings.s3.accessKeyId;
+      this.s3PathStyle = settings.s3.pathStyle;
+      this.webdavURL = settings.webdav.baseURL;
+      this.webdavPrefix = settings.webdav.prefix.length === 0 ? 'veyora-sync' : settings.webdav.prefix;
+      this.webdavUsername = settings.webdav.username;
+      this.hasStoredToken = await Credentials.loadToken() !== null;
+      this.hasStoredS3Secret = await Credentials.loadSecret(SECRET_S3) !== null;
+      this.hasStoredWebdavPassword = await Credentials.loadSecret(SECRET_WEBDAV) !== null;
+      this.hasStoredPassphrase = await Credentials.loadSecret(SECRET_PASSPHRASE) !== null;
+      this.plan = await SyncService.switchPlan(context, this.backendKind);
       this.deviceId = DeviceIdentity.deviceId();
       this.gamesCount = (await GameStore.list(context)).length;
       this.sessionsCount = (await SessionStore.listAll(context)).length;
       this.conflicts = await SyncStore.conflicts(context, true);
-      this.isConfigured = SyncService.isConfigured();
     } catch (error) {
       this.message = '无法读取本地数据';
     }
@@ -63,15 +112,92 @@ export struct SettingsPage {
     }
   }
 
+  private selectBackend(kind: string): void {
+    this.backendKind = kind;
+    this.message = '';
+    const context: common.Context = getContext(this) as common.Context;
+    SyncService.switchPlan(context, kind).then((plan: SwitchPlan) => {
+      this.plan = plan;
+    });
+  }
+
+  private canConnect(): boolean {
+    if (this.connecting) {
+      return false;
+    }
+    if (backendRequiresPassphrase(this.backendKind)) {
+      const hasStored: boolean = this.hasStoredPassphrase;
+      if (this.passphrase.length < 8 && !(this.passphrase.length === 0 && hasStored)) {
+        return false;
+      }
+      if (!this.passphraseAccepted && !(this.passphrase.length === 0 && hasStored)) {
+        return false;
+      }
+    }
+    if (this.plan.requiresConfirmation && !this.switchAccepted) {
+      return false;
+    }
+    if (this.backendKind === BACKEND_GO) {
+      return this.goURL.trim().length > 0 && (this.goToken.trim().length > 0 || this.hasStoredToken);
+    }
+    if (this.backendKind === BACKEND_S3) {
+      return this.s3Endpoint.trim().length > 0 && this.s3Bucket.trim().length > 0 &&
+        this.s3AccessKeyId.trim().length > 0 && (this.s3Secret.length > 0 || this.hasStoredS3Secret);
+    }
+    return this.webdavURL.trim().length > 0 && this.webdavUsername.trim().length > 0 &&
+      (this.webdavPassword.length > 0 || this.hasStoredWebdavPassword);
+  }
+
   private async connect(): Promise<void> {
     this.message = '';
     this.connecting = true;
     const context: common.Context = getContext(this) as common.Context;
     try {
-      await SyncService.connect(context, this.serverURL, this.token);
-      this.token = '';
-      this.isConfigured = true;
-      this.serverURL = await SyncStore.serverURL(context);
+      const settings: BackendSettings = await Backends.load(context);
+      settings.kind = this.backendKind;
+      const secrets: BackendSecrets = await Credentials.loadSecrets();
+      if (this.backendKind === BACKEND_GO) {
+        settings.goServerURL = this.goURL;
+        if (this.goToken.trim().length > 0) {
+          secrets.goToken = this.goToken;
+        }
+      } else if (this.backendKind === BACKEND_S3) {
+        settings.s3 = {
+          endpoint: this.s3Endpoint,
+          bucket: this.s3Bucket,
+          region: this.s3Region,
+          prefix: this.s3Prefix,
+          accessKeyId: this.s3AccessKeyId,
+          pathStyle: this.s3PathStyle
+        };
+        if (this.s3Secret.length > 0) {
+          secrets.s3SecretAccessKey = this.s3Secret;
+        }
+        if (this.passphrase.length > 0) {
+          secrets.passphrase = this.passphrase;
+        }
+      } else {
+        settings.webdav = {
+          baseURL: this.webdavURL,
+          prefix: this.webdavPrefix,
+          username: this.webdavUsername
+        };
+        if (this.webdavPassword.length > 0) {
+          secrets.webdavPassword = this.webdavPassword;
+        }
+        if (this.passphrase.length > 0) {
+          secrets.passphrase = this.passphrase;
+        }
+      }
+      await SyncService.connectBackend(context, settings, secrets,
+        this.switchAccepted || !this.plan.requiresConfirmation);
+      this.goToken = '';
+      this.s3Secret = '';
+      this.webdavPassword = '';
+      this.passphrase = '';
+      this.isConfigured = SyncService.isConfigured();
+      this.currentKind = settings.kind;
+      await this.reload();
     } catch (error) {
       this.message = (error as Error).message;
     } finally {
@@ -83,9 +209,15 @@ export struct SettingsPage {
     const context: common.Context = getContext(this) as common.Context;
     try {
       await SyncService.disconnect(context);
+      this.goURL = '';
+      this.token = '';
       this.serverURL = '';
+      this.passphrase = '';
+      this.passphraseAccepted = false;
+      this.switchAccepted = false;
       this.isConfigured = false;
       this.message = '已断开同步，本地数据保留';
+      await this.reload();
     } catch (error) {
       this.message = (error as Error).message;
     }
@@ -112,25 +244,30 @@ export struct SettingsPage {
   build() {
     Scroll() {
       Column({ space: 12 }) {
-        SectionCard({ title: '同步（自部署服务）' }) {
+        SectionCard({ title: this.isConfigured ? `同步（${backendLabel(this.currentKind)}）` : '同步' }) {
           Column({ space: 10 }) {
-            TextInput({ text: this.serverURL, placeholder: 'https://veyora.example.com' })
-              .height(40)
-              .type(InputType.Normal)
-              .enabled(!this.isConfigured)
-              .onChange((value: string) => {
-                this.serverURL = value;
-              })
-            TextInput({ text: this.token, placeholder: this.isConfigured ? '令牌已保存在系统安全存储' : 'vey_…' })
-              .height(40)
-              .type(InputType.Password)
-              .enabled(!this.isConfigured)
-              .onChange((value: string) => {
-                this.token = value;
-              })
-
-            Row({ space: 8 }) {
-              if (this.isConfigured) {
+            if (this.isConfigured) {
+              Row() {
+                Text('状态').fontSize(11).fontColor(TEXT_TERTIARY)
+                Blank()
+                Text(this.phaseText()).fontSize(11).fontColor(TEXT_SECONDARY)
+              }
+              .width('100%')
+              Row() {
+                Text('待上传').fontSize(11).fontColor(TEXT_TERTIARY)
+                Blank()
+                Text(`${this.pending}`).fontSize(11).fontColor(TEXT_SECONDARY)
+              }
+              .width('100%')
+              if (this.lastSyncAt.length > 0) {
+                Row() {
+                  Text('上次同步').fontSize(11).fontColor(TEXT_TERTIARY)
+                  Blank()
+                  Text(formatTimestamp(this.lastSyncAt)).fontSize(11).fontColor(TEXT_SECONDARY)
+                }
+                .width('100%')
+              }
+              Row({ space: 8 }) {
                 Button('断开同步')
                   .fontSize(12)
                   .height(34)
@@ -147,22 +284,199 @@ export struct SettingsPage {
                     const context: common.Context = getContext(this) as common.Context;
                     SyncService.syncNow(context);
                   })
-              } else {
+                Blank()
+              }
+              .width('100%')
+            } else {
+              Row({ space: 6 }) {
+                ForEach(BACKENDS, (kind: string) => {
+                  Button(backendLabel(kind))
+                    .fontSize(11)
+                    .height(32)
+                    .layoutWeight(1)
+                    .backgroundColor(this.backendKind === kind ? ACCENT : '#F1EFF6')
+                    .fontColor(this.backendKind === kind ? '#FFFFFF' : TEXT_SECONDARY)
+                    .onClick(() => this.selectBackend(kind))
+                }, (kind: string) => kind)
+              }
+              .width('100%')
+
+              Text(backendDetail(this.backendKind))
+                .fontSize(10)
+                .fontColor(TEXT_TERTIARY)
+
+              if (this.backendKind === BACKEND_GO) {
+                TextInput({ text: this.goURL, placeholder: 'https://veyora.example.com' })
+                  .height(40)
+                  .type(InputType.Normal)
+                  .onChange((value: string) => {
+                    this.goURL = value;
+                  })
+                TextInput({
+                  text: this.goToken,
+                  placeholder: this.hasStoredToken ? '令牌已保存在系统安全存储（留空不修改）' : 'vey_…'
+                })
+                  .height(40)
+                  .type(InputType.Password)
+                  .onChange((value: string) => {
+                    this.goToken = value;
+                  })
+              }
+
+              if (this.backendKind === BACKEND_S3) {
+                TextInput({ text: this.s3Endpoint, placeholder: 'Endpoint（https://s3.us-east-1.amazonaws.com）' })
+                  .height(40)
+                  .type(InputType.Normal)
+                  .onChange((value: string) => {
+                    this.s3Endpoint = value;
+                  })
+                Row({ space: 8 }) {
+                  TextInput({ text: this.s3Bucket, placeholder: 'Bucket' })
+                    .height(40)
+                    .layoutWeight(1)
+                    .onChange((value: string) => {
+                      this.s3Bucket = value;
+                    })
+                  TextInput({ text: this.s3Region, placeholder: 'Region' })
+                    .height(40)
+                    .width(120)
+                    .onChange((value: string) => {
+                      this.s3Region = value;
+                    })
+                }
+                .width('100%')
+                TextInput({ text: this.s3Prefix, placeholder: 'veyora-sync' })
+                  .height(40)
+                  .onChange((value: string) => {
+                    this.s3Prefix = value;
+                  })
+                TextInput({ text: this.s3AccessKeyId, placeholder: 'Access Key ID' })
+                  .height(40)
+                  .onChange((value: string) => {
+                    this.s3AccessKeyId = value;
+                  })
+                TextInput({
+                  text: this.s3Secret,
+                  placeholder: this.hasStoredS3Secret ? 'Secret 已保存（留空不修改）' : 'Secret Access Key'
+                })
+                  .height(40)
+                  .type(InputType.Password)
+                  .onChange((value: string) => {
+                    this.s3Secret = value;
+                  })
+                Row() {
+                  Text('使用路径风格地址（MinIO / 自建）').fontSize(11).fontColor(TEXT_SECONDARY)
+                  Blank()
+                  Toggle({ type: ToggleType.Switch, isOn: this.s3PathStyle })
+                    .onChange((value: boolean) => {
+                      this.s3PathStyle = value;
+                    })
+                }
+                .width('100%')
+              }
+
+              if (this.backendKind === BACKEND_WEBDAV) {
+                TextInput({ text: this.webdavURL, placeholder: 'https://dav.example.com/…/Veyora' })
+                  .height(40)
+                  .onChange((value: string) => {
+                    this.webdavURL = value;
+                  })
+                TextInput({ text: this.webdavPrefix, placeholder: 'veyora-sync' })
+                  .height(40)
+                  .onChange((value: string) => {
+                    this.webdavPrefix = value;
+                  })
+                TextInput({ text: this.webdavUsername, placeholder: '用户名' })
+                  .height(40)
+                  .onChange((value: string) => {
+                    this.webdavUsername = value;
+                  })
+                TextInput({
+                  text: this.webdavPassword,
+                  placeholder: this.hasStoredWebdavPassword ? '密码已保存（留空不修改）' : '密码 / 应用密码'
+                })
+                  .height(40)
+                  .type(InputType.Password)
+                  .onChange((value: string) => {
+                    this.webdavPassword = value;
+                  })
+              }
+
+              if (backendRequiresPassphrase(this.backendKind)) {
+                TextInput({
+                  text: this.passphrase,
+                  placeholder: this.hasStoredPassphrase ? '同步口令已保存（留空不修改）' : '同步口令（至少 8 个字符）'
+                })
+                  .height(40)
+                  .type(InputType.Password)
+                  .onChange((value: string) => {
+                    this.passphrase = value;
+                  })
+                Row({ space: 8 }) {
+                  Toggle({ type: ToggleType.Checkbox, isOn: this.passphraseAccepted })
+                    .onChange((value: boolean) => {
+                      this.passphraseAccepted = value;
+                    })
+                  Text('我已理解：口令遗忘后远端数据无法解密，也无法找回')
+                    .fontSize(10)
+                    .fontColor(TEXT_SECONDARY)
+                    .layoutWeight(1)
+                }
+                .width('100%')
+              }
+
+              if (this.plan.requiresConfirmation) {
+                Column({ space: 5 }) {
+                  Text('切换后端确认')
+                    .fontSize(11)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor(TEXT_PRIMARY)
+                  ForEach(this.plan.warnings, (warning: string) => {
+                    Text(`• ${warning}`)
+                      .fontSize(10)
+                      .fontColor(TEXT_SECONDARY)
+                  }, (warning: string) => warning)
+                  Row({ space: 8 }) {
+                    Toggle({ type: ToggleType.Checkbox, isOn: this.switchAccepted })
+                      .onChange((value: boolean) => {
+                        this.switchAccepted = value;
+                      })
+                    Text(`我已确认切换到「${backendLabel(this.backendKind)}」`)
+                      .fontSize(10)
+                      .fontColor(TEXT_SECONDARY)
+                      .layoutWeight(1)
+                  }
+                  .width('100%')
+                }
+                .width('100%')
+                .padding(10)
+                .backgroundColor('#FBFAFD')
+                .borderRadius(10)
+              }
+
+              Row({ space: 8 }) {
                 Button(this.connecting ? '连接中…' : '连接并同步')
                   .fontSize(12)
                   .height(34)
                   .backgroundColor(ACCENT)
                   .fontColor('#FFFFFF')
-                  .enabled(!this.connecting && this.token.trim().length > 0)
+                  .enabled(this.canConnect())
                   .onClick(() => this.connect())
+                Blank()
+                Row({ space: 4 }) {
+                  Circle().width(7).height(7).fill('#B9B6C3')
+                  Text('仅本地')
+                    .fontSize(10)
+                    .fontColor(TEXT_TERTIARY)
+                }
               }
-              Blank()
-              Row({ space: 4 }) {
-                Circle().width(7).height(7).fill(this.isConfigured ? '#35A46A' : '#B9B6C3')
-                Text(this.isConfigured ? '已配置' : '仅本地')
-                  .fontSize(10)
-                  .fontColor(TEXT_TERTIARY)
-              }
+              .width('100%')
+
+              Text(backendRequiresPassphrase(this.backendKind)
+                ? '口令与访问凭据只保存在系统安全存储。远端对象用 AES-256-GCM 加密，口令不上传、不进入同步数据；忘记口令后无法恢复远端数据，但本地数据不受影响。'
+                : '令牌只保存在系统安全存储，不会写入数据库或同步数据；断开同步不会删除本地记录。')
+                .fontSize(10)
+                .fontColor(TEXT_TERTIARY)
             }
 
             if (this.message.length > 0) {
@@ -170,25 +484,6 @@ export struct SettingsPage {
                 .fontSize(11)
                 .fontColor('#A33B3B')
             }
-            if (this.isConfigured) {
-              Row() {
-                Text('状态').fontSize(11).fontColor(TEXT_TERTIARY)
-                Blank()
-                Text(this.phaseText()).fontSize(11).fontColor(TEXT_SECONDARY)
-              }
-              .width('100%')
-              if (this.lastSyncAt.length > 0) {
-                Row() {
-                  Text('上次同步').fontSize(11).fontColor(TEXT_TERTIARY)
-                  Blank()
-                  Text(formatTimestamp(this.lastSyncAt)).fontSize(11).fontColor(TEXT_SECONDARY)
-                }
-                .width('100%')
-              }
-            }
-            Text('令牌只保存在系统安全存储，不会写入数据库或同步数据；断开同步不会删除本地记录。')
-              .fontSize(10)
-              .fontColor(TEXT_TERTIARY)
           }
           .width('100%')
         }
@@ -336,16 +631,16 @@ export struct SettingsPage {
             Row() {
               Text('版本').fontSize(11).fontColor(TEXT_TERTIARY)
               Blank()
-              Text('Veyora 0.1.0（阶段 4）').fontSize(11).fontColor(TEXT_SECONDARY)
+              Text('Veyora 0.1.0（阶段 5）').fontSize(11).fontColor(TEXT_SECONDARY)
             }
             .width('100%')
             Row() {
               Text('同步契约').fontSize(11).fontColor(TEXT_TERTIARY)
               Blank()
-              Text('schema v1').fontSize(11).fontColor(TEXT_SECONDARY)
+              Text('schema v1 · sync-v1').fontSize(11).fontColor(TEXT_SECONDARY)
             }
             .width('100%')
-            Text('Steam 导入与 S3/WebDAV 同步将在后续阶段提供。')
+            Text('三种后端共用同一套操作日志、游标与冲突规则；Steam 导入在阶段 6 提供。')
               .fontSize(10)
               .fontColor(TEXT_TERTIARY)
           }

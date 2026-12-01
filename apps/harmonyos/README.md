@@ -29,7 +29,8 @@ entry/src/main/ets/
   ability/EntryAbility.ets     启动时初始化数据库/同步并选择引导页或主页
   domain/                      模型、CivilDate、校验、字段级合并、统计（与 Go 对齐）
   data/                        RDB schema/迁移、游戏/会话仓库、操作日志、设置
-  services/sync/               HTTP 传输、Asset Store 令牌、同步引擎、冲突处理
+  services/sync/               HTTP 传输、Asset Store 凭据、同步引擎、后端配置、冲突处理
+  services/sync/file/          sync-v1 加密封装、manifest、S3 与 WebDAV 适配器、FileSyncTransport
   pages/                       游戏库、详情、编辑、会话录入、时间线、统计、设置、引导
   components/                  悬浮底栏图标、状态标签、封面、卡片
   common/                      主题 token、沉浸材质、HDS 标题栏、路由参数
@@ -53,7 +54,18 @@ entry/src/main/resources/rawfile/fixtures/  测试夹具（由脚本同步）
 - **凭据**：同步令牌只进系统 Asset Store，不进数据库、日志或同步数据。
 - **统计口径**：导入时长永远不参与日期维度；空数据时显示引导。
 
-## 当前状态（阶段 4）
+## 当前状态（阶段 5）
 
-已完成：本地游戏库、详情、手动会话、时间线、基础统计、设置、引导、Go 服务同步、冲突处理。
-后续阶段：Steam 导入（阶段 6）、S3/WebDAV（阶段 5）、完整统计仪表盘（阶段 7）。
+已完成：本地游戏库、详情、手动会话、时间线、基础统计、设置、引导；Go 服务、S3 与 WebDAV 三种后端；
+客户端加密、快照引导、后端切换确认与冲突处理。
+
+`ohosTest` 读取 `rawfile/fixtures/file-sync/`，逐字节验证与 Go/Swift 相同的加密向量与 manifest checksum，
+再用内存对象存储跑双设备 push/pull、分页、口令错误、块损坏与快照引导。
+
+后续阶段：Steam 导入（阶段 6）、完整统计仪表盘（阶段 7）。
+
+## 已知限制（阶段 5）
+
+- 每个加密对象独立使用 PBKDF2（600k 次）；库很大时首同步会按对象数量线性变慢。
+- 远端快照只保留最新 3 份索引；更早的密文对象不会主动删除。
+- 后端切换需要确认，确认后清空游标但保留本地库与待上传操作。
