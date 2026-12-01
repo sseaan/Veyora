@@ -759,3 +759,154 @@ public enum StatsError: Error, LocalizedError, Sendable, Equatable {
         }
     }
 }
+
+// MARK: - Dashboard
+
+/// Range presets shared by both clients.
+public enum StatsRangePreset: String, CaseIterable, Sendable {
+    case last7, last30, last90, thisMonth, thisYear, all
+
+    public var label: String {
+        switch self {
+        case .last7: return "近 7 天"
+        case .last30: return "近 30 天"
+        case .last90: return "近 90 天"
+        case .thisMonth: return "本月"
+        case .thisYear: return "今年"
+        case .all: return "全部"
+        }
+    }
+
+    public func range(today: CivilDate) -> CivilDateRange {
+        (try? Statistics.range(for: rawValue, today: today)) ?? CivilDateRange()
+    }
+}
+
+/// Everything the dashboard shows, computed once per range/granularity change so
+/// the view never recomputes statistics on every render.
+public struct StatsDashboard: Sendable, Equatable {
+    public var preset: StatsRangePreset
+    public var range: CivilDateRange
+    public var granularity: StatsGranularity
+    /// Granularity actually used for the trend (auto-coarsened on huge ranges).
+    public var effectiveGranularity: StatsGranularity
+    public var summary: StatsSummary
+    public var period: PeriodTotals
+    public var comparison: PeriodComparison?
+    public var trend: [StatsBucket]
+    public var heatmap: StatsHeatmap
+    public var streaks: StatsStreaks
+    public var ranking: [GamePlaySummary]
+    public var platforms: [PlatformTotal]
+    public var statuses: [StatusGroup]
+    public var tagGroups: [StatsGroup]
+    public var genreGroups: [StatsGroup]
+    public var yearGroups: [StatsGroup]
+    public var backlog: [BacklogPoint]
+    public var emptyState: StatsEmptyState
+    public var warnings: [String]
+
+    public var rangeHasSessions: Bool { period.sessions > 0 }
+    public var hasAnyPlaytime: Bool { summary.totalSeconds > 0 }
+}
+
+public extension Statistics {
+    /// Builds the whole dashboard. Range caps are applied with a readable
+    /// warning instead of an error, so the UI never fails to render.
+    static func dashboard(
+        _ dataset: StatsDataset,
+        preset: StatsRangePreset = .last30,
+        granularity: StatsGranularity = .day,
+        today: CivilDate,
+        firstWeekday: Int = 2
+    ) -> StatsDashboard {
+        var warnings: [String] = []
+        var range = preset.range(today: today)
+        let view = StatsView(dataset: dataset)
+        if range.from == nil {
+            range.from = view.sessions.first?.playedOn ?? today.adding(days: -29)
+        }
+        if range.to == nil {
+            range.to = today
+        }
+
+        // Trend: coarsen and clamp so a huge "all" range cannot freeze the chart.
+        var effective = granularity
+        var trendRange = range
+        let dayCount = max(1, trendRange.dayCount ?? 1)
+        if effective == .day && dayCount > 120 {
+            effective = .week
+            warnings.append("范围较大，趋势已按周显示。")
+        }
+        if effective == .week && dayCount > 3000 {
+            effective = .month
+            warnings.append("范围很大，趋势已按月显示。")
+        }
+        if dayCount > 4000, let to = trendRange.to {
+            trendRange.from = to.adding(days: -3999)
+            warnings.append("趋势最多显示 4000 天，已截断。")
+        }
+
+        let trend = (try? trend(dataset, granularity: effective, range: trendRange, today: today, firstWeekday: firstWeekday)) ?? []
+
+        // Heatmap: last 53 weeks, bounded by the selected range and today.
+        let heatmapEnd = min(range.to ?? today, today)
+        let heatmapStart = maxOf(
+            heatmapEnd.adding(days: -370),
+            range.from ?? heatmapEnd.adding(days: -370)
+        )
+        let heatmap = (try? self.heatmap(
+            dataset,
+            range: CivilDateRange(from: heatmapStart, to: heatmapEnd),
+            today: today,
+            firstWeekday: firstWeekday
+        )) ?? StatsHeatmap(
+            start: heatmapStart,
+            end: heatmapEnd,
+            weeks: [],
+            maxSeconds: 0,
+            totalSeconds: 0
+        )
+
+        let period = periodTotals(dataset, range: range)
+        var comparison: PeriodComparison?
+        if preset != .all, range.isBounded, let previous = try? previousPeriod(range) {
+            comparison = comparePeriods(dataset, current: range, previous: previous)
+        }
+
+        let backlogGranularity: StatsGranularity = dayCount > 180 ? .month : .week
+        let backlog = (try? backlogSeries(
+            dataset,
+            granularity: backlogGranularity,
+            range: range,
+            today: today,
+            firstWeekday: firstWeekday
+        )) ?? []
+
+        return StatsDashboard(
+            preset: preset,
+            range: range,
+            granularity: granularity,
+            effectiveGranularity: effective,
+            summary: summarize(dataset),
+            period: period,
+            comparison: comparison,
+            trend: trend,
+            heatmap: heatmap,
+            streaks: streaks(dataset, today: today),
+            ranking: ranking(dataset),
+            platforms: platformRanking(dataset),
+            statuses: statusDistribution(dataset),
+            tagGroups: groupByTag(dataset),
+            genreGroups: groupByGenre(dataset),
+            yearGroups: groupByReleaseYear(dataset),
+            backlog: backlog,
+            emptyState: emptyState(dataset),
+            warnings: warnings
+        )
+    }
+
+    private static func maxOf(_ left: CivilDate, _ right: CivilDate) -> CivilDate {
+        left >= right ? left : right
+    }
+}
