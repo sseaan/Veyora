@@ -513,7 +513,7 @@ struct SettingsView: View {
 
     private var aboutSection: some View {
         Section("关于") {
-            LabeledContent("版本") { Text("Veyora 0.1.0") }
+            LabeledContent("版本") { Text("Veyora 1.0.0") }
             LabeledContent("同步契约") { Text("schema v\(SyncSchema.version) · sync-v1") }
             Text("本地优先：所有操作先写入本机 SQLite，网络恢复后再增量同步。三种后端共用同一套操作日志、游标与冲突规则。")
                 .font(.caption)

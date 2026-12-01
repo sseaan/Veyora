@@ -20,13 +20,13 @@ sudo install -m 0755 veyora-server /usr/local/bin/veyora-server
 ### Docker
 
 ```bash
-docker build -t veyora-server:0.1.0 .
+docker build -t veyora-server:1.0.0 .
 
 docker run -d --name veyora \
   -p 127.0.0.1:8787:8787 \
   -v veyora-data:/data \
   -e VEYORA_LISTEN=0.0.0.0:8787 \
-  veyora-server:0.1.0
+  veyora-server:1.0.0
 ```
 
 容器内以 `nonroot` 运行，数据卷必须可写。`VEYORA_LISTEN=0.0.0.0:8787` 只应配合 Docker 的端口绑定 `127.0.0.1` 或前置反向代理使用；直接暴露到公网时必须配置 TLS。

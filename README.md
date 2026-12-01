@@ -1,6 +1,6 @@
 # Veyora
 
-一个跨平台的个人游戏记录工具：本地优先、手动逐次记录、完整统计，支持三种自选同步后端。
+一个跨平台的个人游戏记录工具：本地优先、手动逐次记录、完整统计，支持三种自选同步后端。当前版本 **1.0.0**。
 
 - macOS：Swift / SwiftUI（macOS 26+）
 - HarmonyOS：ArkTS / ArkUI（API 23+）
@@ -37,7 +37,6 @@ cd apps/harmonyos && ./Scripts/build.sh   # 未签名 HAP，签名在 DevEco 中
 
 | 文档 | 内容 |
 | --- | --- |
-| `PLAN.md` | 产品决策、范围与阶段 |
 | `contracts/` | 数据模型、同步协议、合并规则、文件格式、Steam/艺术图契约 |
 | `docs/architecture.md` | 分层、数据流、文件后端、Steam、统计 |
 | `docs/deployment.md` | Go 服务部署、TLS、令牌、备份 |

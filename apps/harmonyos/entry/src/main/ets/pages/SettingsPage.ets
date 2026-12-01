@@ -935,7 +935,7 @@ export struct SettingsPage {
             Row() {
               Text('版本').fontSize(11).fontColor(TEXT_TERTIARY)
               Blank()
-              Text('Veyora 0.1.0').fontSize(11).fontColor(TEXT_SECONDARY)
+              Text('Veyora 1.0.0').fontSize(11).fontColor(TEXT_SECONDARY)
             }
             .width('100%')
             Row() {
@@ -944,7 +944,7 @@ export struct SettingsPage {
               Text('schema v1 · sync-v1').fontSize(11).fontColor(TEXT_SECONDARY)
             }
             .width('100%')
-            Text('三种后端共用同一套操作日志、游标与冲突规则；Steam 导入在阶段 6 提供。')
+            Text('三种后端共用同一套操作日志、游标与冲突规则；Steam 导入与艺术图在设置中配置。')
               .fontSize(10)
               .fontColor(TEXT_TERTIARY)
           }

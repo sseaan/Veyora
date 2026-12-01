@@ -27,7 +27,7 @@ import (
 )
 
 // Version is the server build version.
-const Version = "0.1.0"
+const Version = "1.0.0"
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
