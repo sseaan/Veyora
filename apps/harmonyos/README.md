@@ -13,21 +13,14 @@ ohpm install --all            # 安装 @ohos/hypium
 ```
 
 ```bash
-./Scripts/setup-signing.sh    # 生成本地调试签名材料（.sign/，已 gitignore）
-./Scripts/build.sh            # debug HAP（自动补签名）
+./Scripts/build.sh            # debug HAP
 ./Scripts/build.sh release    # release HAP
 ./Scripts/test.sh             # 构建 + 安装 + 在设备/模拟器上跑夹具测试
 ./Scripts/sync-fixtures.sh    # 从 /tests/fixtures 同步共享夹具
 ```
 
-产物：`entry/build/default/outputs/default/entry-default-signed.hap`。
-
-签名使用 HarmonyOS SDK 随附的 OpenHarmony 调试证书与 profile 模板，由
-`Scripts/setup-signing.sh` 按当前 bundleName 重新签发，无需华为开发者账号；
-`build.sh` / `test.sh` 会自动执行该脚本。材料位于 `.sign/`（gitignored），
-因此新 clone 第一次构建需要本机安装 DevEco Studio。真机或发布分发若要求
-华为签发的 profile，请在 DevEco 中配置自动签名并替换 `build.profile.json5`
-里的 `signingConfigs`。
+产物：`entry/build/default/outputs/default/entry-default-unsigned.hap`。
+本仓库不包含签名材料；侧载前请在 DevEco Studio 里配置自动签名，或使用你的调试证书。
 
 ## 结构
 
@@ -80,7 +73,7 @@ entry/src/main/resources/rawfile/fixtures/  测试夹具（由脚本同步）
   分组统计与待玩 backlog 曲线，与 macOS 使用同一套数字和区块顺序。
 - 统计一次计算后缓存；排行/分组分页；大范围自动按周/月并提示。
 
-## 当前状态（阶段 7）
+## 当前状态（阶段 8，0.1.0）
 
 已完成：本地游戏库、详情、手动会话、时间线、基础统计、设置、引导；Go 服务、S3 与 WebDAV 三种后端；
 客户端加密、快照引导、后端切换确认与冲突处理；Steam 导入（预览/报告/按需元数据）与可选的
@@ -89,9 +82,9 @@ SteamGridDB 封面/横幅选择。
 `ohosTest` 读取 `rawfile/fixtures/file-sync/`，逐字节验证与 Go/Swift 相同的加密向量与 manifest checksum，
 再用内存对象存储跑双设备 push/pull、分页、口令错误、块损坏与快照引导。
 
-后续阶段：稳定性与发布准备（阶段 8）。
+发布相关：`docs/privacy.md`、`docs/backup.md`、`docs/release.md`。
 
-## 已知限制（阶段 6）
+## 已知限制
 
 - 每个加密对象独立使用 PBKDF2（600k 次）；库很大时首同步会按对象数量线性变慢。
 - 远端快照只保留最新 3 份索引；更早的密文对象不会主动删除。
@@ -99,3 +92,5 @@ SteamGridDB 封面/横幅选择。
 - Steam 不提供历史逐次会话，导入时长不参与日期维度统计。
 - SteamGridDB 为可选第三方服务，失败时回退 Steam 官方图；不批量预取、不下载素材。
 - 统计区间为固定预设，热力图固定 53 周窗口；自定义日期范围在后续版本提供。
+- 本仓库构建产物未签名；侧载前请在 DevEco 配置自动签名或使用自己的调试证书。
+- 完整列表见 `docs/release.md` §7。

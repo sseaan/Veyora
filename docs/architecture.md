@@ -62,7 +62,7 @@ apps/macos (Swift/SwiftUI)      apps/harmonyos (ArkTS/ArkUI)
 | 5 S3/WebDAV 与加密 | 完成 |
 | 6 Steam 导入 | 完成 |
 | 7 统计与跨端体验 | 完成 |
-| 8 稳定性与发布 | 未开始 |
+| 8 稳定性与发布 | 完成 |
 
 ## 统计仪表盘
 
@@ -111,6 +111,31 @@ SteamGridDB API（可选）──games/steam + grids/heroes──> coverArtURL /
 7. **SteamGridDB 可选**：没有 Key 时完全使用 Steam 官方图；选择结果写入
    `coverArtURL`/`heroArtURL`/`artworkAttribution`/`artworkSourceURL` 并随同步数据同步。
    只使用文档化端点、24h 内存缓存、300ms 串行间隔、429 退避，不批量预取、不下载素材。
+
+## 发布与运维
+
+首版为 **0.1.0**，没有托管后端、公开注册或遥测。
+
+| 主题 | 规则 | 文档 |
+| --- | --- | --- |
+| 隐私与网络出口 | 本地优先；只有同步、Steam、SteamGridDB 会出网；凭据只在安全存储 | `docs/privacy.md` |
+| 备份/恢复 | 本地库、同步后端、口令三者分开备份；卸载会删本地库 | `docs/backup.md` |
+| 升级/回滚 | 客户端 schema 2、服务端 schema 1、协议 1；新库拒绝旧二进制 | `docs/release.md` |
+| 自部署 | 令牌、TLS、备份、设备撤销 | `docs/deployment.md` |
+
+兼容性底线：
+
+- 客户端数据库版本高于当前应用时拒绝启动；服务端同理，绝不"尽力打开"。
+- 同步操作里的未知字段原样保留；文件后端遇到更高 `format` 版本拒绝读取。
+- 回滚需要旧二进制 + 升级前数据库备份；远端对象只增不改，不会因回滚损坏。
+- 发布产物不包含 `.sign/`、数据库、令牌、API Key 或测试数据。
+
+阶段 8 补充的自动化覆盖：
+
+- macOS v1→v2 迁移保留记录/游标/outbox，并拒绝更高 schema。
+- 文件后端离线写入失败不留下半写索引，重试后数据可被其他设备拉取。
+- Steam Key 无效或资料私有时，预览失败且本地库、outbox 完全不变。
+- Go 服务拒绝打开比二进制更新的数据库。
 
 ## 文件后端（S3 / WebDAV）
 
