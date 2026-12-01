@@ -7,8 +7,8 @@ import { CivilDate } from '../domain/CivilDate';
 import { isoOfDate, formatPlaytime, formatTimeOfDay } from '../domain/Time';
 import { SectionCard } from '../components/Widgets';
 import {
-  ACCENT, CHIP_BG, DANGER_TEXT, PAGE_BG, TEXT_PRIMARY, TEXT_SECONDARY,
-  TEXT_TERTIARY
+  ACCENT, ACCENT_SOFT_BG, ACCENT_SOFT_BORDER, CARD_BG, CHIP_BG, DANGER_TEXT, PAGE_BG, TEXT_PRIMARY,
+  TEXT_SECONDARY, TEXT_TERTIARY
 } from '../common/Theme';
 import { SessionEditParams } from '../common/Nav';
 import { immersiveTitleBar } from '../common/TitleBarOptions';
@@ -374,28 +374,41 @@ export struct SessionEditPage {
     Column({ space: 6 }) {
       Text(label)
         .fontSize(11)
-        .fontColor(TEXT_TERTIARY)
-      Row({ space: 10 }) {
-        Button('−')
-          .width(30)
-          .height(30)
-          .fontSize(16)
-          .backgroundColor(CHIP_BG)
-          .fontColor(ACCENT)
-          .onClick(() => step(-1))
+        .fontColor(TEXT_SECONDARY)
+      Row({ space: 8 }) {
+        Button() {
+          SymbolGlyph($r('sys.symbol.minus'))
+            .fontSize(16)
+            .fontColor([ACCENT])
+        }
+        .width(36)
+        .height(36)
+        .type(ButtonType.Circle)
+        .backgroundColor(ACCENT_SOFT_BG)
+        .border({ width: 0.5, color: ACCENT_SOFT_BORDER })
+        .onClick(() => step(-1))
+
         Text(`${value}`)
-          .fontSize(15)
+          .fontSize(16)
           .fontWeight(FontWeight.Medium)
           .fontColor(TEXT_PRIMARY)
-          .width(28)
+          .width(46)
+          .height(36)
           .textAlign(TextAlign.Center)
-        Button('＋')
-          .width(30)
-          .height(30)
-          .fontSize(14)
-          .backgroundColor(CHIP_BG)
-          .fontColor(ACCENT)
-          .onClick(() => step(1))
+          .backgroundColor(CARD_BG)
+          .borderRadius(10)
+
+        Button() {
+          SymbolGlyph($r('sys.symbol.plus'))
+            .fontSize(16)
+            .fontColor([ACCENT])
+        }
+        .width(36)
+        .height(36)
+        .type(ButtonType.Circle)
+        .backgroundColor(ACCENT_SOFT_BG)
+        .border({ width: 0.5, color: ACCENT_SOFT_BORDER })
+        .onClick(() => step(1))
       }
     }
     .alignItems(HorizontalAlign.Start)

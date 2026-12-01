@@ -11,6 +11,7 @@ import { SettingsPage } from './SettingsPage';
 import { GameDetailPage } from './GameDetailPage';
 import { GameEditPage } from './GameEditPage';
 import { SessionEditPage } from './SessionEditPage';
+import { SessionCreateSheet } from '../components/SessionCreateSheet';
 
 @Entry
 @Component
@@ -18,6 +19,8 @@ struct Index {
   @Provide('pathStack') pathStack: NavPathStack = new NavPathStack();
   private tabsController: HdsTabsController = new HdsTabsController();
   @State currentTab: number = 0;
+  @StorageLink('session.create.open') showSessionSheet: boolean = false;
+  @StorageLink('session.create.gameId') sessionSheetGameId: string = '';
 
   private titles: ResourceStr[] = ['游戏库', '记录', '统计', '设置'];
   private icons: Resource[] = [
@@ -77,6 +80,35 @@ struct Index {
     .backgroundColor(PAGE_BG)
     .width('100%')
     .height('100%')
+    .bindSheet(this.showSessionSheet, this.sessionSheetBuilder(), {
+      height: SheetSize.FIT_CONTENT,
+      dragBar: false,
+      showClose: false,
+      blurStyle: BlurStyle.COMPONENT_ULTRA_THICK,
+      backgroundColor: $r('app.color.sheet_bg'),
+      radius: { topLeft: 32, topRight: 32, bottomLeft: 0, bottomRight: 0 },
+      onDisappear: () => {
+        AppStorage.setOrCreate('session.create.open', false);
+      }
+    })
+  }
+
+  @Builder
+  sessionSheetBuilder() {
+    SessionCreateSheet({
+      initialGameId: this.sessionSheetGameId,
+      onSaved: () => {
+        AppStorage.setOrCreate('session.create.open', false);
+      },
+      onClose: () => {
+        AppStorage.setOrCreate('session.create.open', false);
+      },
+      onAddGame: () => {
+        AppStorage.setOrCreate('session.create.open', false);
+        const route: GameRoute = { id: '' };
+        this.pathStack.pushPathByName('gameEdit', route);
+      }
+    })
   }
 
   private rootTitleBar(): Record<string, Object> {
@@ -88,8 +120,8 @@ struct Index {
       }));
     } else if (this.currentTab === 1) {
       actions.push(titleBarAction('记录游玩', $r('sys.symbol.plus'), () => {
-        const params: SessionEditParams = { gameId: '', sessionId: '' };
-        this.pathStack.pushPathByName('sessionEdit', params);
+        AppStorage.setOrCreate('session.create.gameId', '');
+        AppStorage.setOrCreate('session.create.open', true);
       }));
     }
     return immersiveTitleBar(this.titles[this.currentTab], actions);

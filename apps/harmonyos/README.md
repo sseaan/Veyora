@@ -13,14 +13,21 @@ ohpm install --all            # 安装 @ohos/hypium
 ```
 
 ```bash
-./Scripts/build.sh            # debug HAP
+./Scripts/setup-signing.sh    # 生成本地调试签名材料（.sign/，已 gitignore）
+./Scripts/build.sh            # debug HAP（自动补签名）
 ./Scripts/build.sh release    # release HAP
 ./Scripts/test.sh             # 构建 + 安装 + 在设备/模拟器上跑夹具测试
 ./Scripts/sync-fixtures.sh    # 从 /tests/fixtures 同步共享夹具
 ```
 
-产物：`entry/build/default/outputs/default/entry-default-unsigned.hap`。
-本仓库不包含签名材料；侧载前请在 DevEco Studio 里配置自动签名，或使用你的调试证书。
+产物：`entry/build/default/outputs/default/entry-default-signed.hap`。
+
+签名使用 HarmonyOS SDK 随附的 OpenHarmony 调试证书与 profile 模板，由
+`Scripts/setup-signing.sh` 按当前 bundleName 重新签发，无需华为开发者账号；
+`build.sh` / `test.sh` 会自动执行该脚本。材料位于 `.sign/`（gitignored），
+因此新 clone 第一次构建需要本机安装 DevEco Studio。真机或发布分发若要求
+华为签发的 profile，请在 DevEco 中配置自动签名并替换 `build.profile.json5`
+里的 `signingConfigs`。
 
 ## 结构
 
@@ -57,6 +64,8 @@ entry/src/main/resources/rawfile/fixtures/  测试夹具（由脚本同步）
 - **主题与对比度**：表面色走 `resources/base|dark/element/color.json` 的语义资源，按钮、输入框、
   标签、状态与热力图在深浅色下都保持可读；无意义的禁用态改为"可点击并给出校验提示"。
 - **详情概览**：关于卡片 + 双列信息格 + 标签/类型胶囊；Steam 元数据与艺术图入口集中在独立卡片。
+- **记录游玩**：新建会话使用半模态底部卡片（游戏/日期、时长步进器、精确时间、备注），
+  编辑历史会话仍使用完整页面；时长加减按钮使用系统符号图标 + 高对比底色。
 
 ## Steam 导入（阶段 6）
 

@@ -87,6 +87,14 @@
     {
       "name": "onboarding_bg",
       "value": "#F7F6FA"
+    },
+    {
+      "name": "sheet_bg",
+      "value": "#F7FFFFFF"
+    },
+    {
+      "name": "sheet_card_bg",
+      "value": "#0D000000"
     }
   ]
 }

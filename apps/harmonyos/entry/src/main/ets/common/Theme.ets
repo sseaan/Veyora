@@ -27,6 +27,9 @@ export const HEAT_2: ResourceColor = $r('app.color.heat_2');
 export const HEAT_3: ResourceColor = $r('app.color.heat_3');
 export const HEAT_4: ResourceColor = $r('app.color.heat_4');
 export const SCRIM_LIGHT: ResourceColor = $r('app.color.scrim_light');
+export const SHEET_BG: ResourceColor = $r('app.color.sheet_bg');
+export const SHEET_CARD_BG: ResourceColor = $r('app.color.sheet_card_bg');
+export const SHEET_RADIUS: number = 32;
 
 export const TEXT_PRIMARY: ResourceColor = $r('sys.color.font_primary');
 export const TEXT_SECONDARY: ResourceColor = $r('sys.color.font_secondary');

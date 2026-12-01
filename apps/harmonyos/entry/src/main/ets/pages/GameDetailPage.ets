@@ -5,6 +5,7 @@ import { GameStore } from '../data/GameStore';
 import { SessionStore } from '../data/SessionStore';
 import { CoverImage, SectionCard, EmptyHint } from '../components/Widgets';
 import { DetailHeaderStats } from '../components/DetailStats';
+import { SessionCreateSheet } from '../components/SessionCreateSheet';
 import { CivilDate } from '../domain/CivilDate';
 import {
   formatPlaytime, formatTimeOfDay, formatRating, formatCompactPlaytime, formatTimestamp
@@ -38,6 +39,7 @@ export struct GameDetailPage {
   @State metadataBusy: boolean = false;
   @State metadataMessage: string = '';
   @State metadataAt: string = '';
+  @State showSessionSheet: boolean = false;
   @State artworkOpen: boolean = false;
   @State artworkKind: string = SGDB_GRID;
   @State artworkImages: SGDBImage[] = [];
@@ -290,11 +292,39 @@ export struct GameDetailPage {
         .width('100%')
         .height('100%')
         .scrollBar(BarState.Off)
+        .bindSheet(this.showSessionSheet, this.sessionSheetBuilder(), {
+          height: SheetSize.FIT_CONTENT,
+          dragBar: false,
+          showClose: false,
+          blurStyle: BlurStyle.COMPONENT_ULTRA_THICK,
+          backgroundColor: $r('app.color.sheet_bg'),
+          radius: { topLeft: 32, topRight: 32, bottomLeft: 0, bottomRight: 0 },
+          onDisappear: () => {
+            this.showSessionSheet = false;
+          }
+        })
       }
     }
     .titleBar(immersiveTitleBar(this.game === null ? '游戏' : this.game.title))
     .titleMode(HdsNavDestinationTitleMode.MINI)
     .backgroundColor(PAGE_BG)
+  }
+
+  @Builder
+  sessionSheetBuilder() {
+    SessionCreateSheet({
+      initialGameId: this.gameId,
+      onSaved: () => {
+        this.showSessionSheet = false;
+        this.reload();
+      },
+      onClose: () => {
+        this.showSessionSheet = false;
+      },
+      onAddGame: () => {
+        this.showSessionSheet = false;
+      }
+    })
   }
 
   @Builder
@@ -383,8 +413,7 @@ export struct GameDetailPage {
       .backgroundColor(ACCENT)
       .borderRadius(23)
       .onClick(() => {
-        const params: SessionEditParams = { gameId: game.id, sessionId: '' };
-        this.pathStack.pushPathByName('sessionEdit', params);
+        this.showSessionSheet = true;
       })
 
       Button() {
@@ -855,9 +884,8 @@ export struct GameDetailPage {
           .borderRadius(17)
           .margin({ top: 8 })
           .onClick(() => {
-            const params: SessionEditParams = { gameId: game.id, sessionId: '' };
-            this.pathStack.pushPathByName('sessionEdit', params);
-          })
+        this.showSessionSheet = true;
+      })
         }
         .width('100%')
       }

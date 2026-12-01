@@ -16,5 +16,8 @@ export PATH="${DEVECO_HOME}/Contents/tools/node/bin:${JAVA_HOME}/bin:${SDK_HOME}
 MODE="${1:-debug}"
 cd "$(dirname "$0")/.."
 
+# Signing material is local (.sign/) and cheap to regenerate.
+"$(dirname "$0")/setup-signing.sh"
+
 "${HVIGOR}" assembleHap --mode module -p product=default -p buildMode="${MODE}" --no-daemon
-echo "HAP: entry/build/default/outputs/default/entry-default-unsigned.hap"
+echo "HAP (signed): entry/build/default/outputs/default/entry-default-signed.hap"
