@@ -9,8 +9,11 @@ export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 
 swift build           # 编译
 swift test            # 核心层测试（读取 /tests/fixtures）
-./Scripts/build-app.sh # 生成 build/Veyora.app
+./Scripts/build-app.sh # 生成 build/Veyora.app（含 Resources/AppIcon.icns）
 open build/Veyora.app
+
+# 只在 docs/images/icon.png 变更后需要：重新生成应用图标
+./Scripts/make-icon.sh
 ```
 
 ## 结构
@@ -34,6 +37,11 @@ Sources/
     Settings/         同步、设备、冲突、数据
     Onboarding/       首次启动
 Tests/VeyoraCoreTests/
+Scripts/
+  build-app.sh        组装 .app（Info.plist、图标、ad-hoc 签名）
+  make-icon.sh        由共享 PNG 生成 Resources/AppIcon.icns
+Resources/
+  AppIcon.icns        Dock/Finder 图标
 ```
 
 ## 设计要点
@@ -64,6 +72,7 @@ Tests/VeyoraCoreTests/
 - 汇总、区间对比、趋势、日历热力图、连续天数、排行、平台、状态分布、标签/类型/年份分组、
   待玩 backlog 曲线；空状态与"只有导入时长"提示按契约区分。
 - 统计在区间/数据变化时计算一次并缓存；排行与分组分页展开；超大数据范围会截断并提示。
+- 热力图按可用宽度缩放格子，窄窗口下不会撑宽侧边栏或裁切卡片。
 
 ## 版本 1.0.0
 

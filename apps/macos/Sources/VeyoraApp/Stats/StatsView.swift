@@ -66,10 +66,10 @@ struct StatsView: View {
                             .frame(maxWidth: .infinity, minHeight: 320)
                     }
                 }
-                .padding(24)
                 .frame(maxWidth: 1000, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .center)
+                .padding(24)
             }
-            .frame(maxWidth: .infinity)
             .navigationTitle("统计")
             .navigationSubtitle(dashboard.map { subtitle($0) } ?? "")
             .onAppear(perform: refresh)
@@ -216,25 +216,27 @@ struct StatsView: View {
 
     private func comparisonCard(_ comparison: PeriodComparison) -> some View {
         SectionCard(title: "与上一时段对比") {
-            HStack(alignment: .top, spacing: 24) {
-                comparisonColumn(
-                    title: "当前",
-                    totals: comparison.current,
-                    deltaSeconds: nil,
-                    deltaSessions: nil
-                )
-                comparisonColumn(
-                    title: "上一时段",
-                    totals: comparison.previous,
-                    deltaSeconds: comparison.secondsDelta,
-                    deltaSessions: comparison.sessionsDelta
-                )
-                Spacer()
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .top, spacing: 24) {
+                    comparisonColumn(
+                        title: "当前",
+                        totals: comparison.current,
+                        deltaSeconds: nil,
+                        deltaSessions: nil
+                    )
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    comparisonColumn(
+                        title: "上一时段",
+                        totals: comparison.previous,
+                        deltaSeconds: comparison.secondsDelta,
+                        deltaSessions: comparison.sessionsDelta
+                    )
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
                 if comparison.previous.totalSeconds == 0 {
                     Text("上一时段没有数据，变化率不计算。")
                         .font(.system(size: 10))
                         .foregroundStyle(.tertiary)
-                        .frame(width: 160, alignment: .trailing)
                 }
             }
         }
@@ -250,6 +252,8 @@ struct StatsView: View {
             Text("\(title) · \(Format.fullDate(totals.from)) – \(Format.fullDate(totals.to))")
                 .font(.system(size: 10))
                 .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
             Text(Format.playtime(totals.totalSeconds))
                 .font(.system(size: 22, weight: .semibold, design: .rounded))
                 .monospacedDigit()
@@ -319,14 +323,16 @@ struct StatsView: View {
     private func heatmapCard(_ dashboard: StatsDashboard) -> some View {
         SectionCard(title: "日历热力图") {
             VStack(alignment: .leading, spacing: 8) {
-                HStack {
+                HStack(spacing: 8) {
                     Text("\(Format.fullDate(dashboard.heatmap.start)) – \(Format.fullDate(dashboard.heatmap.end))")
                         .font(.system(size: 10))
                         .foregroundStyle(.secondary)
-                    Spacer()
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
                     Text("合计 \(Format.playtime(dashboard.heatmap.totalSeconds))")
                         .font(.system(size: 10))
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
                 heatmapGrid(dashboard.heatmap)
                 HStack(spacing: 4) {
@@ -347,35 +353,20 @@ struct StatsView: View {
     }
 
     private func heatmapGrid(_ heatmap: StatsHeatmap) -> some View {
-        HStack(alignment: .top, spacing: 3) {
-            VStack(spacing: 3) {
-                ForEach(1..<8, id: \.self) { weekday in
-                    Text(weekdayLabel(weekday))
-                        .font(.system(size: 8))
-                        .foregroundStyle(.tertiary)
-                        .frame(width: 18, height: 10, alignment: .trailing)
-                }
-            }
-            ForEach(Array(heatmap.weeks.enumerated()), id: \.offset) { _, week in
-                VStack(spacing: 3) {
-                    ForEach(week, id: \.date) { day in
-                        RoundedRectangle(cornerRadius: 2)
-                            .fill(heatColor(level: heatLevel(day.seconds, max: heatmap.maxSeconds)))
-                            .frame(width: 10, height: 10)
-                            .help("\(Format.fullDate(day.date))：\(day.sessions) 次 · \(Format.playtime(day.seconds))")
-                    }
-                }
+        // The heatmap always spans 53–54 weeks. Laying it out with fixed 10pt
+        // cells needs ~720pt, which made the whole page wider than the detail
+        // column and pushed the split view off-window. `HeatmapLayout` shrinks
+        // the cells to whatever width is available instead.
+        let weeks = heatmap.weeks
+        return HeatmapLayout(weekCount: weeks.count) {
+            ForEach(weeks.flatMap { $0 }, id: \.date) { day in
+                RoundedRectangle(cornerRadius: 2, style: .continuous)
+                    .fill(heatColor(level: heatLevel(day.seconds, max: heatmap.maxSeconds)))
+                    .help("\(Format.fullDate(day.date))：\(day.sessions) 次 · \(Format.playtime(day.seconds))")
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func weekdayLabel(_ weekday: Int) -> String {
-        switch weekday {
-        case 2: return "一"
-        case 4: return "三"
-        case 6: return "五"
-        default: return ""
+        .overlay(alignment: .topLeading) {
+            HeatmapWeekdayLabels(weekCount: weeks.count)
         }
     }
 
@@ -633,5 +624,83 @@ struct StatsView: View {
                     .foregroundStyle(.tertiary)
             }
         }
+    }
+}
+
+/// Shared geometry for the calendar heatmap and its weekday labels.
+private enum HeatmapMetrics {
+    static let labelWidth: CGFloat = 18
+    static let gap: CGFloat = 3
+    static let maxCell: CGFloat = 10
+    static let minCell: CGFloat = 3
+    static let rows = 7
+
+    /// Cells are square and follow the available width: a 53–54 week heatmap
+    /// with fixed 10pt cells would otherwise need ~720pt and force the whole
+    /// stats page wider than the detail column.
+    static func cellSize(forWidth width: CGFloat, weekCount: Int) -> CGFloat {
+        let columns = max(weekCount, 1)
+        let usable = width - labelWidth - gap - CGFloat(columns - 1) * gap
+        let raw = usable / CGFloat(columns)
+        return min(maxCell, max(minCell, raw.rounded(.down)))
+    }
+
+    static func height(cell: CGFloat) -> CGFloat {
+        CGFloat(rows) * cell + CGFloat(rows - 1) * gap
+    }
+}
+
+/// Places a calendar heatmap as `weekCount` columns × 7 weekday rows. It reports
+/// a flexible width (0 minimum) so the surrounding card can shrink to any
+/// window size instead of overflowing the split view.
+private struct HeatmapLayout: Layout {
+    let weekCount: Int
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 0
+        let cell = HeatmapMetrics.cellSize(forWidth: width, weekCount: weekCount)
+        return CGSize(width: width, height: HeatmapMetrics.height(cell: cell))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let cell = HeatmapMetrics.cellSize(forWidth: bounds.width, weekCount: weekCount)
+        let originX = bounds.minX + HeatmapMetrics.labelWidth + HeatmapMetrics.gap
+        for (index, subview) in subviews.enumerated() {
+            let column = index / HeatmapMetrics.rows
+            let row = index % HeatmapMetrics.rows
+            subview.place(
+                at: CGPoint(
+                    x: originX + CGFloat(column) * (cell + HeatmapMetrics.gap),
+                    y: bounds.minY + CGFloat(row) * (cell + HeatmapMetrics.gap)
+                ),
+                anchor: .topLeading,
+                proposal: ProposedViewSize(width: cell, height: cell)
+            )
+        }
+    }
+}
+
+/// Weekday labels drawn beside `HeatmapLayout`. The canvas recomputes the same
+/// cell size so the labels stay aligned while the heatmap shrinks.
+private struct HeatmapWeekdayLabels: View {
+    let weekCount: Int
+
+    var body: some View {
+        Canvas { context, size in
+            let cell = HeatmapMetrics.cellSize(forWidth: size.width, weekCount: weekCount)
+            let pitch = cell + HeatmapMetrics.gap
+            for (row, label) in [(1, "一"), (3, "三"), (5, "五")] {
+                let text = Text(label)
+                    .font(.system(size: 8))
+                    .foregroundStyle(.tertiary)
+                context.draw(
+                    text,
+                    at: CGPoint(x: HeatmapMetrics.labelWidth - 3, y: CGFloat(row) * pitch + cell / 2),
+                    anchor: .trailing
+                )
+            }
+        }
+        .frame(width: HeatmapMetrics.labelWidth)
+        .allowsHitTesting(false)
     }
 }

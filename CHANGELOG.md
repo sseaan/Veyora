@@ -15,6 +15,12 @@
 - 可选 SteamGridDB 封面/横幅选择，随同步数据同步。
 - 统计仪表盘：区间预设、趋势、热力图、连续天数、阶段对比、排行、分组、backlog 曲线。
 - HarmonyOS 深浅色主题、对比度修复、底部卡片记录会话。
+- macOS 应用图标：`Resources/AppIcon.icns` 由 `docs/images/icon.png` 生成，Dock、Finder 与 DMG
+  不再显示通用图标；`Scripts/make-icon.sh` 可在素材更新后重新生成。
+
+### 修复
+- macOS 统计页：日历热力图按可用宽度缩放格子（3–10pt），不再把 `NavigationSplitView` 撑到窗口
+  之外（侧边栏图标、汇总卡片和图表被裁切）；内容与其他页面一致居中，区间对比日期不再换行。
 
 ### 服务端
 - Go 单实例服务：SQLite 操作日志、个人令牌认证、幂等 push/pull、设备管理、Docker 部署。
